@@ -37,13 +37,17 @@ Bản đồ thế giới trên trang này là một tệp GeoJSON đơn giản h
 
 <ChartDemo chart="symbol-map-chart" :index="2" :legend="[]" />
 
+<ChartDemo chart="symbol-map-chart" :index="3" :legend="[]" />
+
 > Cảnh báo về bản đồ minh họa ở trên cũng áp dụng ở đây: các ô nằm trên một bản đồ minh họa, và vị trí của mỗi ô cũng như quốc gia mà nó đại diện chỉ đúng khi `geography` và tọa độ bạn cung cấp đúng.
 
 - **`honeycomb`** - `{ radius, gap, orientation }`: bán kính ngoại tiếp của ô tính bằng px (mặc định 11), khoảng cách giữa các cạnh ô (mặc định 2), và đỉnh `"flat"` (mặc định, cạnh phẳng ở trên) hoặc `"pointy"`. Hướng chi phối cả đường viền lục giác lẫn lưới, để các ô khớp nhau.
-- **Va chạm** được giải quyết theo thứ tự `dataSet`: ô đến sau mà cell đã bị chiếm sẽ đi ra từng vòng đến cell trống đầu tiên, một cách tất định. Nếu không có cell trống trong sáu vòng, ô sẽ chồng lấn và một `onDataWarning` loại `layout-overflow` nêu tên nó.
+- **Va chạm** (mặc định, `placement: "first"`) được giải quyết theo thứ tự `dataSet`: ô đến sau mà cell đã bị chiếm sẽ đi ra từng vòng đến cell trống đầu tiên, một cách tất định. Nếu không có cell trống trong sáu vòng, ô sẽ chồng lấn và một `onDataWarning` loại `layout-overflow` nêu tên nó.
+- **`placement: "geographic"`** giữ các ô lân cận đúng thứ tự thực tế. Ô gần tâm của một ô lưới nhất sẽ giữ ô đó, ô bị đẩy ra nhận ô trống gần vị trí thật của nó nhất, rồi một lượt sửa sẽ hoán đổi hoặc dịch các ô lân cận đang bị đọc ngược đông thành tây hay bắc thành nam. Kết quả không phụ thuộc thứ tự trong `dataSet`. Các cặp vẫn không thể sắp đúng thứ tự được đếm trong context (`stats.outOfOrderCount`) và được nêu tên trong một `onDataWarning` loại `layout-out-of-order`; `stats.displacedCount` đếm các ô không nằm ở ô lưới gần nhất của mình.
+- **`reserve: "all"`** cho cả các ô không có giá trị cũng giữ một ô lưới, nên bố cục không đổi khi giá trị thay đổi (một bản đồ chuyển qua lại giữa các sản phẩm hay các năm). Các ô bị loại bởi `disabledItems` hoặc `radiusVisibleMin` vẫn không tham gia bố cục. Mặc định `"valued"` giữ các ô không có dữ liệu tránh sang một bên.
 - **Không có giá trị?** Bỏ qua `value`. Mục được tô `noDataColor` (mặc định `#d2d7dd`, truyền `"transparent"` để ẩn), bị loại khỏi thang màu, và không bao giờ chiếm cell: ô "không có dữ liệu" không thể đẩy dữ liệu thật đi.
 - **`offset`** trên một mục dịch chuyển nó theo px sau phép chiếu và trước khi bám lưới: lối thoát cho một nước nhỏ bị nước lớn bên cạnh che khuất.
-- **`markers`** vẽ các ghim trang trí phía trên các ô tại một lng/lat (ví dụ trụ sở chính): ghim bản đồ tích hợp, hoặc `path` của riêng bạn trong hộp `pathSize`, được co giãn tới `size` px và neo ở đầu nhọn. Ghim không được bố trí, không nhận hover và không có tooltip; tạo kiểu qua `.symbol-map-marker`. Ngữ cảnh liệt kê `x`/`y` của mọi ký hiệu đã đặt (và mọi ghim) để bạn tự vẽ lớp phủ và chú giải.
+- **`markers`** vẽ các ghim trang trí phía trên các ô tại một lng/lat (ví dụ trụ sở chính): ghim bản đồ tích hợp, hoặc `path` của riêng bạn trong hộp `pathSize`, được co giãn tới `size` px và neo ở đầu nhọn. Đặt `tile` cho một marker (`id` hoặc `label` của một ô) để ghim nằm trên ô đó, dù bố cục đã đặt ô ở đâu; `lng`/`lat` vẫn là phương án dự phòng. `markers` trong context giữ nguyên `lng`/`lat` đã khai báo; với ghim đặt trên một ô, hãy lấy `x`/`y` của ô đó từ `symbols`. Ghim không được bố trí, không nhận hover và không có tooltip; tạo kiểu qua `.symbol-map-marker`. Ngữ cảnh liệt kê `x`/`y` của mọi ký hiệu đã đặt (và mọi ghim) để bạn tự vẽ lớp phủ và chú giải.
 
 `shape: "hexagon"` cũng dùng được một mình với cách đặt `"force"` hoặc `"precise"`, và `colorScale` dùng được với hình tròn: các mảnh ghép kết hợp với nhau.
 

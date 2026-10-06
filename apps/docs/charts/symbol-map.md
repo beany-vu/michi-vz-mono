@@ -37,13 +37,17 @@ Sometimes every place should weigh the same and the **value belongs in colour**:
 
 <ChartDemo chart="symbol-map-chart" :index="2" :legend="[]" />
 
+<ChartDemo chart="symbol-map-chart" :index="3" :legend="[]" />
+
 > The demo-geography warning above applies here too: the tiles sit on an illustrative atlas, and every tile's position, and which country it stands for, is only as correct as the `geography` and coordinates you supply.
 
 - **`honeycomb`** - `{ radius, gap, orientation }`: tile circumradius in px (default 11), gap between tile edges (default 2), and `"flat"` (default) or `"pointy"` tops. Orientation drives both the hexagon outline and the lattice, so the tiles fit.
-- **Collisions** are resolved in `dataSet` order: a later tile whose cell is taken walks outward ring by ring to the first free cell, deterministically. If no cell is free within six rings the tile overlaps and an `onDataWarning` of type `layout-overflow` names it.
+- **Collisions** - by default (`placement: "first"`) - are resolved in `dataSet` order: a later tile whose cell is taken walks outward ring by ring to the first free cell, deterministically. If no cell is free within six rings the tile overlaps and an `onDataWarning` of type `layout-overflow` names it.
+- **`placement: "geographic"`** keeps neighbours in their real order. The tile nearest a cell's centre keeps the cell, a displaced tile takes the free cell nearest its true position, and a repair pass swaps or nudges neighbouring tiles that would read east-for-west or north-for-south. The result does not depend on `dataSet` order. Pairs that still cannot be ordered are counted in the context (`stats.outOfOrderCount`) and named by an `onDataWarning` of type `layout-out-of-order`; `stats.displacedCount` counts tiles away from their nearest cell.
+- **`reserve: "all"`** lets tiles without a value claim a cell too, so the layout stays the same when the values change (a map that switches between products or years). Tiles removed by `disabledItems` or `radiusVisibleMin` still leave the layout. The default `"valued"` keeps no-data tiles out of the way.
 - **No value?** Omit `value`. The item is painted `noDataColor` (default `#d2d7dd`, pass `"transparent"` to hide it), is excluded from the colour scale, and never claims a cell - so "no data" tiles can never push real data around.
 - **`offset`** on an item nudges it in px after projection and before the snap - the escape hatch for a small country hidden under a large neighbour.
-- **`markers`** draws decorative pins above the tiles at a lng/lat (a home location): the built-in map pin, or your own `path` in its `pathSize` box, scaled to `size` px and anchored tip-down. Pins are not laid out, not hit-tested and have no tooltip; style them via `.symbol-map-marker`. The context lists every placed symbol's `x`/`y` (and each marker) so you can draw your own overlays and legend.
+- **`markers`** draws decorative pins above the tiles at a lng/lat (a home location): the built-in map pin, or your own `path` in its `pathSize` box, scaled to `size` px and anchored tip-down. Give a marker `tile` (a tile's `id` or `label`) to put the pin on that tile wherever the layout placed it; `lng`/`lat` remain the fallback. The context's `markers` keep the declared `lng`/`lat`; for a pin on a tile, read the tile's `x`/`y` from `symbols`. Pins are not laid out, not hit-tested and have no tooltip; style them via `.symbol-map-marker`. The context lists every placed symbol's `x`/`y` (and each marker) so you can draw your own overlays and legend.
 
 `shape: "hexagon"` also works on its own with `"force"` or `"precise"` placement, and `colorScale` works with circles: the pieces compose.
 
