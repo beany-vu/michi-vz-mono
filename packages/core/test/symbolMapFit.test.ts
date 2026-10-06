@@ -76,6 +76,26 @@ describe("SymbolMap fit", () => {
     host.remove();
   });
 
+  it("fit none leaves a consumer's own inline svg styles alone across re-renders", () => {
+    const props = { width: 600, height: 300, dataSet, renderer: "svg" as const };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const chart = mountSymbolMapChart(host, props);
+    const svg = host.querySelector("svg")!;
+    svg.style.display = "inline";
+    svg.style.maxWidth = "50%";
+    svg.style.height = "10px";
+
+    chart.update({ ...props, fit: "none" });
+    expect(svg.style.display).toBe("inline");
+    expect(svg.style.maxWidth).toBe("50%");
+    expect(svg.style.height).toBe("10px");
+    expect(svg.getAttribute("width")).toBe("600");
+
+    chart.destroy();
+    host.remove();
+  });
+
   it("does not change the layout: tile positions are identical with and without fit", () => {
     const base = { positionMode: "honeycomb" as const, shape: "hexagon" as const };
     const mount1 = mount(base);

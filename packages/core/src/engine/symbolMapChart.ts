@@ -139,6 +139,9 @@ export function mountSymbolMapChart(
   host.classList.add("michi-vz", "michi-vz-symbol-map-chart");
 
   const svg = svgEl("svg");
+  // True once a fit "width" render has set the svg's viewBox and inline styles; the
+  // next fit "none" render clears exactly those and nothing else.
+  let svgFitted = false;
   const tooltip = htmlEl("div", { class: "tooltip" });
   tooltip.style.visibility = "hidden";
   const a11y = htmlEl("div", { class: "mv-a11y" });
@@ -347,13 +350,19 @@ export function mountSymbolMapChart(
       svg.style.maxWidth = `${r.width}px`;
       svg.style.height = "auto";
       svg.style.display = "block";
+      svgFitted = true;
     } else {
-      svg.removeAttribute("viewBox");
+      // Undo only what a previous fit "width" render applied; a plain fit "none" chart
+      // never touches the svg's inline styles, so a consumer's own survive re-renders.
+      if (svgFitted) {
+        svg.removeAttribute("viewBox");
+        svg.style.maxWidth = "";
+        svg.style.height = "";
+        svg.style.display = "";
+        svgFitted = false;
+      }
       svg.setAttribute("width", String(r.width));
       svg.setAttribute("height", String(r.height));
-      svg.style.maxWidth = "";
-      svg.style.height = "";
-      svg.style.display = "";
     }
     svg.style.position = "relative";
 
