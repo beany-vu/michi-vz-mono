@@ -38,11 +38,27 @@ export interface StyledSvgOptions {
   overlays?: "fold" | "skip" | "only";
 }
 
+// A percentage ("100%", as a SymbolMap fit "width" svg carries) is not a pixel size.
+function isPercentAttr(el: Element, name: string): boolean {
+  return (el.getAttribute(name) ?? "").trim().endsWith("%");
+}
+
 function numericAttr(el: Element, name: string): number | undefined {
   const raw = el.getAttribute(name);
   if (!raw) return undefined;
+  if (isPercentAttr(el, name)) return undefined;
   const n = parseFloat(raw);
   return Number.isFinite(n) ? n : undefined;
+}
+
+// The svg's viewBox width/height, when it carries a valid one.
+function viewBoxSize(svg: Element): { w: number; h: number } | undefined {
+  const parts = (svg.getAttribute("viewBox") ?? "")
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (parts.length !== 4 || !parts.every(Number.isFinite)) return undefined;
+  return parts[2] > 0 && parts[3] > 0 ? { w: parts[2], h: parts[3] } : undefined;
 }
 
 // The chart host div gets the engine's <svg> appended as a direct child (and, for
@@ -60,9 +76,20 @@ function measure(
   opts: StyledSvgOptions,
 ): { w: number; h: number } {
   const box = typeof svg.getBoundingClientRect === "function" ? svg.getBoundingClientRect() : null;
-  const w = opts.width ?? numericAttr(svg, "width") ?? (box && box.width) ?? el.clientWidth ?? 0;
+  // A fit "width" svg has width="100%" and no height: its size is whatever the browser
+  // shows, so a percentage skips the attribute and the bounding box answers (the export
+  // is the on-screen size). Hidden / not laid out (0 x 0): the viewBox is the best size.
+  const relative = isPercentAttr(svg, "width") || isPercentAttr(svg, "height");
+  const vb = relative && box && !box.width && !box.height ? viewBoxSize(svg) : undefined;
+  const w =
+    opts.width ?? numericAttr(svg, "width") ?? vb?.w ?? (box && box.width) ?? el.clientWidth ?? 0;
   const h =
-    opts.height ?? numericAttr(svg, "height") ?? (box && box.height) ?? el.clientHeight ?? 0;
+    opts.height ??
+    numericAttr(svg, "height") ??
+    vb?.h ??
+    (box && box.height) ??
+    el.clientHeight ??
+    0;
   return { w, h };
 }
 

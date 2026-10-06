@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { chartToStyledSvgString, chartToStyledSvgDataUri } from "../src/export/image";
 import { mountRangeChart } from "../src/engine/rangeChart";
 import type { RangeChartProps, RangeDataItem } from "../src/types";
 import { mountGaugeChart } from "../src/engine/gaugeChart";
+import { mountSymbolMapChart } from "../src/engine/symbolMapChart";
 
 // NOTE: chartToPngDataUrl is NOT unit-tested here - jsdom lacks a real Image loader and
 // canvas.toDataURL rasterizer, so the PNG path is verified live (Playwright) in the
@@ -136,6 +137,83 @@ describe("chartToStyledSvgString folds overlay svgs in", () => {
     const chart = mountGaugeChart(host, { ...props, renderer: "svg" });
     const out = chartToStyledSvgString(host);
     expect(out.match(/class="gauge-annotations"/g)).toHaveLength(1);
+    chart.destroy();
+    host.remove();
+  });
+});
+
+describe("chartToStyledSvgString measures a SymbolMap fit chart", () => {
+  const fitProps = {
+    width: 600,
+    height: 300,
+    renderer: "svg" as const,
+    dataSet: [
+      { id: "a", label: "A", lng: -10, lat: 0, value: 10 },
+      { id: "b", label: "B", lng: 20, lat: 10, value: 20 },
+    ],
+  };
+  const rect = (w: number, h: number) =>
+    ({
+      left: 0,
+      top: 0,
+      right: w,
+      bottom: h,
+      width: w,
+      height: h,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  // The root tag's attributes by name. A regex, not a DOMParser: jsdom's XMLSerializer
+  // writes xmlns twice on the root (the browser does not), which is not parseable XML.
+  const rootOf = (xml: string) => {
+    const tag = /^<svg\b[^>]*>/.exec(xml)?.[0] ?? "";
+    return {
+      getAttribute: (name: string): string | null =>
+        new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? null,
+      hasAttribute: (name: string): boolean => new RegExp(`\\s${name}=`).test(tag),
+    };
+  };
+
+  it('fit "width": exports at the on-screen size, viewBox kept (not 100 px wide)', () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const chart = mountSymbolMapChart(host, { ...fitProps, fit: "width" });
+    const svg = host.querySelector("svg")!;
+    expect(svg.getAttribute("width")).toBe("100%");
+    vi.spyOn(svg, "getBoundingClientRect").mockReturnValue(rect(600, 370));
+    const root = rootOf(chartToStyledSvgString(host));
+    expect(root.getAttribute("width")).toBe("600");
+    expect(root.getAttribute("height")).toBe("370");
+    expect(root.getAttribute("viewBox")).toBe("0 0 600 300");
+    chart.destroy();
+    host.remove();
+  });
+
+  it('fit "width" with an empty (hidden) bounding box falls back to the viewBox size', () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const chart = mountSymbolMapChart(host, { ...fitProps, fit: "width" });
+    const svg = host.querySelector("svg")!;
+    vi.spyOn(svg, "getBoundingClientRect").mockReturnValue(rect(0, 0));
+    const root = rootOf(chartToStyledSvgString(host));
+    expect(root.getAttribute("width")).toBe("600");
+    expect(root.getAttribute("height")).toBe("300");
+    expect(root.getAttribute("viewBox")).toBe("0 0 600 300");
+    chart.destroy();
+    host.remove();
+  });
+
+  it('fit "none": still exports from the numeric width/height attributes', () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const chart = mountSymbolMapChart(host, fitProps);
+    const svg = host.querySelector("svg")!;
+    vi.spyOn(svg, "getBoundingClientRect").mockReturnValue(rect(123, 45));
+    const root = rootOf(chartToStyledSvgString(host));
+    expect(root.getAttribute("width")).toBe("600");
+    expect(root.getAttribute("height")).toBe("300");
+    expect(root.hasAttribute("viewBox")).toBe(false);
     chart.destroy();
     host.remove();
   });
