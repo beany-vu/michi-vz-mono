@@ -208,6 +208,35 @@ export function mountSymbolMapChart(
     return shown > 0 ? shown / r.width : 1;
   };
 
+  // Place a layer canvas over the plot area, in DISPLAYED pixels (k = 1 for fit "none",
+  // which reproduces today's left/top = margin and leaves width/height to the renderer).
+  const placeLayer = (c: HTMLCanvasElement | null, r: Resolved): void => {
+    if (!c) return;
+    const k = fitScale(r);
+    c.style.left = `${r.margin.left * k}px`;
+    c.style.top = `${r.margin.top * k}px`;
+    if (r.fit === "width") {
+      c.style.width = `${(r.width - r.margin.left - r.margin.right) * k}px`;
+      c.style.height = `${(r.height - r.margin.top - r.margin.bottom) * k}px`;
+    }
+  };
+  let fitObserver: ResizeObserver | null = null;
+  const syncFitObserver = (r: Resolved): void => {
+    const want =
+      r.fit === "width" && isPainted(r.renderer) && typeof ResizeObserver !== "undefined";
+    if (want && !fitObserver) {
+      fitObserver = new ResizeObserver(() => {
+        const cur = resolve(baseProps);
+        placeLayer(canvas, cur);
+        placeLayer(webgpuCanvas, cur);
+      });
+      fitObserver.observe(host);
+    } else if (!want && fitObserver) {
+      fitObserver.disconnect();
+      fitObserver = null;
+    }
+  };
+
   const markToItem = (m: SymbolMapMark): SymbolMapDataItem => ({
     id: m.id,
     label: m.label,
@@ -255,8 +284,11 @@ export function mountSymbolMapChart(
     const r = resolve(baseProps);
     if (!isPainted(r.renderer) || !model || sticky) return;
     const svgRect = svg.getBoundingClientRect();
-    const x = ev.clientX - svgRect.left - r.margin.left;
-    const y = ev.clientY - svgRect.top - r.margin.top;
+    // fit "width": the drawing is shown at k x design size; unscale BEFORE removing the margin
+    // (the margin is a design-space length).
+    const k = fitScale(r);
+    const x = (ev.clientX - svgRect.left) / k - r.margin.left;
+    const y = (ev.clientY - svgRect.top) / k - r.margin.top;
     const hit = pickNearestSymbolHit(model.symbols, x, y);
     reportDevtoolsHit(host, x, y, hit ? hit.label : null);
     if (hit) {
@@ -495,8 +527,6 @@ export function mountSymbolMapChart(
       } else if (r.renderer === "webgpu") {
         removeCanvas();
         if (!webgpuCanvas) webgpuCanvas = makeLayerCanvas("symbol-map-webgpu-canvas");
-        webgpuCanvas.style.top = `${r.margin.top}px`;
-        webgpuCanvas.style.left = `${r.margin.left}px`;
         // Always paints synchronously (delegated to the canvas-2D renderer - see
         // symbolMap/renderWebgpu.ts) and always returns true.
         drawSymbolMapWebgpu(webgpuCanvas, svg, model, {
@@ -509,11 +539,10 @@ export function mountSymbolMapChart(
           shape: r.shape,
           orientation: r.honeycomb.orientation,
         });
+        placeLayer(webgpuCanvas, r);
       } else {
         removeWebgpuCanvas();
         if (!canvas) canvas = makeLayerCanvas("symbol-map-canvas");
-        canvas.style.top = `${r.margin.top}px`;
-        canvas.style.left = `${r.margin.left}px`;
         drawSymbolMapCanvas(canvas, svg, model, {
           width: innerWidth,
           height: innerHeight,
@@ -524,11 +553,13 @@ export function mountSymbolMapChart(
           shape: r.shape,
           orientation: r.honeycomb.orientation,
         });
+        placeLayer(canvas, r);
       }
     } else {
       removeCanvas();
       removeWebgpuCanvas();
     }
+    syncFitObserver(r);
 
     context = buildSymbolMapContext({
       title: props.title,
@@ -601,6 +632,8 @@ export function mountSymbolMapChart(
       return collectTools(pluginList, pc);
     },
     destroy() {
+      fitObserver?.disconnect();
+      fitObserver = null;
       engineTl.destroy();
       disposeStickyDismiss();
       for (const t of teardowns) t();
