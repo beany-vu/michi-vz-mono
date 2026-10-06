@@ -89,6 +89,7 @@ interface Resolved {
     placement: HoneycombPlacement;
     reserve: "valued" | "all";
   };
+  fit: "none" | "width";
   noDataColor: string;
   geographyColor: string;
   strokeColor: string;
@@ -117,6 +118,7 @@ function resolve(p: SymbolMapChartProps): Resolved {
       placement: p.honeycomb?.placement ?? "first",
       reserve: p.honeycomb?.reserve ?? "valued",
     },
+    fit: p.fit ?? "none",
     noDataColor: p.noDataColor ?? DEFAULT_NO_DATA_COLOR,
     geographyColor: p.geographyColor ?? DEFAULT_GEOGRAPHY_COLOR,
     strokeColor: p.strokeColor ?? DEFAULT_STROKE_COLOR,
@@ -196,6 +198,14 @@ export function mountSymbolMapChart(
       webgpuCanvas.remove();
       webgpuCanvas = null;
     }
+  };
+
+  // fit: "width" - displayed / design width; 1 when not fitting or not laid out yet
+  // (hidden container, jsdom), so pixels never become NaN or 0.
+  const fitScale = (r: Resolved): number => {
+    if (r.fit !== "width") return 1;
+    const shown = svg.getBoundingClientRect().width;
+    return shown > 0 ? shown / r.width : 1;
   };
 
   const markToItem = (m: SymbolMapMark): SymbolMapDataItem => ({
@@ -287,8 +297,22 @@ export function mountSymbolMapChart(
     // Plugin hook #1 - transformData: append/derive rows before processing.
     const props = applyTransformData(pluginList, baseProps, pc);
     const r = resolve(props);
-    svg.setAttribute("width", String(r.width));
-    svg.setAttribute("height", String(r.height));
+    if (r.fit === "width") {
+      // Lay out at the design size, display scaled to the container (spec A2).
+      svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
+      svg.setAttribute("width", "100%");
+      svg.removeAttribute("height");
+      svg.style.maxWidth = `${r.width}px`;
+      svg.style.height = "auto";
+      svg.style.display = "block";
+    } else {
+      svg.removeAttribute("viewBox");
+      svg.setAttribute("width", String(r.width));
+      svg.setAttribute("height", String(r.height));
+      svg.style.maxWidth = "";
+      svg.style.height = "";
+      svg.style.display = "";
+    }
     svg.style.position = "relative";
 
     const dataState = applyChartChrome(host, props, props.dataSet, chrome);

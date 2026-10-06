@@ -2661,6 +2661,15 @@ export interface SymbolMapChartProps {
     placement?: "first" | "geographic";
     reserve?: "valued" | "all";
   };
+  /** How the chart fits its container (default "none").
+   * - "none": the chart is drawn at exactly `width` x `height` pixels (today).
+   * - "width": the chart is LAID OUT once at `width` x `height` (the design size) and the
+   *   drawing is scaled to the container's width, keeping the aspect ratio, never larger than
+   *   `width`. Positions do not change when the window resizes - useful for a tile map whose
+   *   honeycomb layout should not reshuffle with the screen size. The svg renderer uses a
+   *   `viewBox`; canvas and webgpu scale their layer and map the pointer back to design
+   *   coordinates. The tooltip stays at screen size next to the cursor. */
+  fit?: "none" | "width";
   /** Value-driven colour encoding: a resolved hex `range` keyed to a numeric `domain`,
    * built into a d3 `scaleThreshold` (values outside the domain clamp to the first/last
    * colour). Precedence: `colorsMapping[label]` > `colorScale(value)` > the item's `color`
