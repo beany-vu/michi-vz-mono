@@ -209,15 +209,25 @@ export function mountSymbolMapChart(
   };
 
   // Place a layer canvas over the plot area, in DISPLAYED pixels (k = 1 for fit "none",
-  // which reproduces today's left/top = margin and leaves width/height to the renderer).
+  // which reproduces today's left/top = margin).
   const placeLayer = (c: HTMLCanvasElement | null, r: Resolved): void => {
     if (!c) return;
     const k = fitScale(r);
+    const innerWidth = r.width - r.margin.left - r.margin.right;
+    const innerHeight = r.height - r.margin.top - r.margin.bottom;
     c.style.left = `${r.margin.left * k}px`;
     c.style.top = `${r.margin.top * k}px`;
     if (r.fit === "width") {
-      c.style.width = `${(r.width - r.margin.left - r.margin.right) * k}px`;
-      c.style.height = `${(r.height - r.margin.top - r.margin.bottom) * k}px`;
+      c.style.width = `${innerWidth * k}px`;
+      c.style.height = `${innerHeight * k}px`;
+    } else if (c.style.width !== "") {
+      // A size is already on the layer: either setupCanvas wrote the inner plot size (so
+      // this rewrite is a no-op) or a previous fit "width" scaled it, which would stay
+      // stale because setupCanvas only writes it when the backing store changes. Put back
+      // exactly what setupCanvas writes. A layer nobody sized (empty style.width) is left
+      // alone, as before.
+      c.style.width = `${innerWidth}px`;
+      c.style.height = `${innerHeight}px`;
     }
   };
   let fitObserver: ResizeObserver | null = null;

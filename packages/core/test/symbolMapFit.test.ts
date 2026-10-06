@@ -110,6 +110,40 @@ describe("SymbolMap fit on painted renderers", () => {
     }) as DOMRect;
   const svgProto = SVGElement.prototype as unknown as { getBoundingClientRect: () => DOMRect };
 
+  // A real class: the engine calls `new ResizeObserver(...)`, and an arrow-function
+  // vi.fn() is not constructible. Undone by the afterEach (vi.unstubAllGlobals).
+  const installFakeResizeObserver = (): Array<{
+    cb: ResizeObserverCallback;
+    disconnected: boolean;
+  }> => {
+    const observers: Array<{ cb: ResizeObserverCallback; disconnected: boolean }> = [];
+    class FakeResizeObserver {
+      private readonly entry: { cb: ResizeObserverCallback; disconnected: boolean };
+      constructor(cb: ResizeObserverCallback) {
+        this.entry = { cb, disconnected: false };
+        observers.push(this.entry);
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {
+        this.entry.disconnected = true;
+      }
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    return observers;
+  };
+
+  // jsdom's <canvas> has no 2D context, so setupCanvas (which writes the layer's
+  // style.width/height on a fresh mount) silently no-ops. Fake just enough of one
+  // for drawSymbolMapCanvas to run; restored by the afterEach (vi.restoreAllMocks).
+  const stubCanvas2d = (): void => {
+    const fake = new Proxy({} as Record<string, unknown>, {
+      get: (t, k) => (k in t ? t[k as string] : vi.fn()),
+      set: (t, k, v) => ((t[k as string] = v), true),
+    }) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => fake);
+  };
+
   // Every spy/stub installed below is undone here, even when an assertion throws.
   afterEach(() => {
     vi.restoreAllMocks();
@@ -195,22 +229,7 @@ describe("SymbolMap fit on painted renderers", () => {
   });
 
   it("re-places the canvas on resize and stops observing after destroy", () => {
-    const observers: Array<{ cb: ResizeObserverCallback; disconnected: boolean }> = [];
-    // A real class: the engine calls `new ResizeObserver(...)`, and an arrow-function
-    // vi.fn() is not constructible.
-    class FakeResizeObserver {
-      private readonly entry: { cb: ResizeObserverCallback; disconnected: boolean };
-      constructor(cb: ResizeObserverCallback) {
-        this.entry = { cb, disconnected: false };
-        observers.push(this.entry);
-      }
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {
-        this.entry.disconnected = true;
-      }
-    }
-    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    const observers = installFakeResizeObserver();
     const host = document.createElement("div");
     document.body.appendChild(host);
     const spy = vi.spyOn(svgProto, "getBoundingClientRect").mockReturnValue(fixedRect(600, 300));
@@ -231,6 +250,58 @@ describe("SymbolMap fit on painted renderers", () => {
     chart.destroy();
     expect(observers.every((o) => o.disconnected)).toBe(true);
     host.remove();
+  });
+
+  it("toggling fit width -> none restores the layer canvas as a fresh fit none mount (canvas)", () => {
+    stubCanvas2d();
+    const observers = installFakeResizeObserver();
+    const props = {
+      width: 600,
+      height: 300,
+      margin,
+      renderer: "canvas" as const,
+      dataSet,
+    };
+    const layerOf = (h: HTMLElement) =>
+      h.querySelector("canvas.symbol-map-canvas") as HTMLCanvasElement;
+    const placement = (c: HTMLCanvasElement) => ({
+      left: c.style.left,
+      top: c.style.top,
+      width: c.style.width,
+      height: c.style.height,
+    });
+
+    // Reference: a fresh fit "none" mount (nothing observed, nothing scaled).
+    const refHost = document.createElement("div");
+    document.body.appendChild(refHost);
+    const ref = mountSymbolMapChart(refHost, props);
+    const expected = placement(layerOf(refHost));
+    expect(expected).toEqual({ left: "60px", top: "40px", width: "520px", height: "240px" });
+    expect(observers.length).toBe(0);
+
+    vi.spyOn(svgProto, "getBoundingClientRect").mockReturnValue(fixedRect(300, 150));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const chart = mountSymbolMapChart(host, { ...props, fit: "width" });
+    const canvas = layerOf(host);
+    expect(placement(canvas)).toEqual({
+      left: "30px",
+      top: "20px",
+      width: "260px",
+      height: "120px",
+    });
+    expect(observers.length).toBe(1);
+    expect(observers[0].disconnected).toBe(false);
+
+    chart.update({ ...props, fit: "none" });
+    expect(layerOf(host)).toBe(canvas); // same layer, restored in place
+    expect(placement(canvas)).toEqual(expected);
+    expect(observers[0].disconnected).toBe(true);
+
+    chart.destroy();
+    ref.destroy();
+    host.remove();
+    refHost.remove();
   });
 
   it("fit none on canvas keeps today's pixel placement", () => {
