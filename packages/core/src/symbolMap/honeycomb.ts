@@ -13,14 +13,25 @@
 // (the gap projects onto the two axes with the same sqrt3/2 factor the hexagon's
 // own geometry has, so a uniform gap stays uniform on screen.)
 //
-// Collision: items are processed in dataSet order. A tile that RESERVES (the
-// engine passes `hasValue`) and lands on an occupied cell walks the hex rings
-// around its cell (distance 1, then 2, ... up to `maxRing`) in a fixed direction
-// order and takes the first free cell; if none is free it keeps its cell
-// (overlap) and is reported in `unresolved` so the engine can emit a
-// DataWarning. Non-reserving tiles (no value) are placed but never claim a cell,
-// mirroring the legacy behaviour where "no data" tiles are transparent and must
-// not push real data around. Pure and deterministic: no randomness, no timers.
+// Collision, placement "first" (default): items are processed in dataSet order. A
+// reserving tile that lands on an occupied cell walks the hex rings around its cell
+// (distance 1, then 2, ... up to `maxRing`) in a fixed direction order and takes the
+// first free cell; if none is free it keeps its cell (overlap) and is reported in
+// `unresolved` so the engine can emit a DataWarning.
+// Placement "geographic": the tile nearest a cell's centre keeps the cell; a displaced
+// tile takes the free cell nearest its TRUE position. Then a repair moves tiles (swap with or
+// move into a cell up to two steps away, rotate three mutually adjacent tiles, push a
+// neighbour into a free cell) while that lowers the number of out-of-order pairs, then the
+// total displacement. A pair is out of order when its cells contradict the projected order
+// on an axis the points are at least half a step apart on (east-for-west or
+// north-for-south). The repair scores tiles in adjacent cells AND tiles whose true positions
+// are within 1.5 column steps wherever their cells are, so no tile escapes a bad pair by
+// drifting out of its cluster; a tile moved into a free cell may end at most one column
+// step further from its true position. Independent of dataSet order. Leftover pairs of
+// tiles in adjacent cells are reported in `outOfOrder`.
+// Non-reserving tiles are placed but never claim a cell (the engine decides who
+// reserves: tiles with a value, or every tile with `reserve: "all"`).
+// Pure and deterministic: no randomness, no timers.
 import type { ProjectedPoint } from "./scales";
 import type { SymbolMapLayoutPoint } from "./layout";
 import type { HexOrientation } from "./shape";
@@ -31,13 +42,6 @@ export interface HoneycombConfig {
   /** Gap between tile edges in px. */
   gap: number;
   orientation: HexOrientation;
-}
-
-export interface HoneycombResult {
-  placed: SymbolMapLayoutPoint[];
-  /** Ids of reserving tiles that found no free cell within `maxRing` (they
-   * overlap the tile that holds their cell). */
-  unresolved: string[];
 }
 
 const SQRT3 = Math.sqrt(3);
@@ -127,18 +131,67 @@ function cubeRing(center: Cube, k: number): Cube[] {
 
 const key = (col: number, row: number): string => `${col},${row}`;
 
+export type HoneycombPlacement = "first" | "geographic";
+
+export interface HoneycombLayoutOptions {
+  /** How far a displaced tile may walk, in hex rings (default 6). */
+  maxRing?: number;
+  /** "first" (default): dataSet order keeps a cell, later tiles take the first free cell of a
+   * fixed ring walk. "geographic": the tile nearest a cell's centre keeps it, a displaced tile
+   * takes the free cell nearest its true position, then a repair swaps, moves and rotates
+   * tiles while that lowers the out-of-order pairs (tiles in adjacent cells, and tiles whose
+   * true positions are within 1.5 column steps), then the total displacement. */
+  placement?: HoneycombPlacement;
+}
+
+export interface HoneycombResult {
+  placed: SymbolMapLayoutPoint[];
+  /** Ids of reserving tiles that found no free cell within `maxRing` (they
+   * overlap the tile that holds their cell). */
+  unresolved: string[];
+  /** Reserving tiles that ended in a cell other than their nearest one. */
+  displaced: number;
+  /** "geographic" only: reserving tiles in ADJACENT cells whose cells contradict their
+   * projected order on an axis they are at least half a step apart on, as [idA, idB] with
+   * idA < idB, sorted. Always [] for "first". */
+  outOfOrder: Array<[string, string]>;
+}
+
+const MAX_REPAIR_PASSES = 50;
+/** "geographic" repair: tiles whose projected points are this many column steps apart or
+ * closer have their order scored even when their cells are not adjacent (internal only; the
+ * reported `outOfOrder` covers adjacent cells). */
+const NEAR_PAIR = 1.5;
+const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 export function layoutHoneycomb(
   points: ProjectedPoint[],
   cfg: HoneycombConfig,
   reserves: (point: ProjectedPoint) => boolean,
-  maxRing: number = DEFAULT_MAX_RING,
+  options: number | HoneycombLayoutOptions = DEFAULT_MAX_RING,
+): HoneycombResult {
+  const opts: HoneycombLayoutOptions = typeof options === "number" ? { maxRing: options } : options;
+  const maxRing = opts.maxRing ?? DEFAULT_MAX_RING;
+  return opts.placement === "geographic"
+    ? layoutGeographic(points, cfg, reserves, maxRing)
+    : layoutFirst(points, cfg, reserves, maxRing);
+}
+
+function layoutFirst(
+  points: ProjectedPoint[],
+  cfg: HoneycombConfig,
+  reserves: (point: ProjectedPoint) => boolean,
+  maxRing: number,
 ): HoneycombResult {
   const placed: SymbolMapLayoutPoint[] = [];
   const unresolved: string[] = [];
   const occupied = new Set<string>();
+  let displaced = 0;
 
   for (const point of points) {
-    let [col, row] = nearestCell(point.x, point.y, cfg);
+    const [homeCol, homeRow] = nearestCell(point.x, point.y, cfg);
+    let col = homeCol;
+    let row = homeRow;
     if (reserves(point)) {
       if (occupied.has(key(col, row))) {
         let found = false;
@@ -157,10 +210,315 @@ export function layoutHoneycomb(
         if (!found) unresolved.push(point.node.id);
       }
       occupied.add(key(col, row));
+      if (col !== homeCol || row !== homeRow) displaced++;
     }
     const [x, y] = cellCenter(col, row, cfg);
     placed.push({ point, radius: cfg.radius, x, y });
   }
 
-  return { placed, unresolved };
+  return { placed, unresolved, displaced, outOfOrder: [] };
+}
+
+interface Tile {
+  point: ProjectedPoint;
+  id: string;
+  /** Input index, the last tie-break (only matters for duplicate ids). */
+  order: number;
+  /** Index in the reserving-tile list (bookkeeping only, never a tie-break). */
+  idx: number;
+  homeCol: number;
+  homeRow: number;
+  col: number;
+  row: number;
+  /** Centre of the current cell. */
+  cx: number;
+  cy: number;
+}
+
+type Delta = [number, number];
+
+// Offset-coordinate deltas of the cells 1..k steps from a cell, in cubeRing walk order. The
+// pattern depends only on the parity of the primary axis (column for "flat", row for "pointy").
+function ringDeltas(orientation: HexOrientation, k: number): [Delta[], Delta[]] {
+  const forParity = (p: number): Delta[] => {
+    const [c0, r0] = orientation === "flat" ? [p, 0] : [0, p];
+    const centre = offsetToCube(c0, r0, orientation);
+    const out: Delta[] = [];
+    for (let i = 1; i <= k; i++) {
+      for (const cube of cubeRing(centre, i)) {
+        const [c, r] = cubeToOffset(cube, orientation);
+        out.push([c - c0, r - r0]);
+      }
+    }
+    return out;
+  };
+  return [forParity(0), forParity(1)];
+}
+
+// numeric cell key; Map keys use SameValueZero, so -0 and 0 are the same cell
+const ckey = (col: number, row: number): number => col * 1048576 + row;
+
+function layoutGeographic(
+  points: ProjectedPoint[],
+  cfg: HoneycombConfig,
+  reserves: (point: ProjectedPoint) => boolean,
+  maxRing: number,
+): HoneycombResult {
+  const { colStep, rowStep } = honeycombSpacing(cfg);
+  const flat = cfg.orientation === "flat";
+  const tiles: Tile[] = [];
+  points.forEach((point, order) => {
+    if (!reserves(point)) return;
+    const [c, r] = nearestCell(point.x, point.y, cfg);
+    const [cx, cy] = cellCenter(c, r, cfg);
+    tiles.push({
+      point,
+      id: point.node.id,
+      order,
+      idx: tiles.length,
+      homeCol: c,
+      homeRow: r,
+      col: c,
+      row: r,
+      cx,
+      cy,
+    });
+  });
+  const dist = (t: Tile, c: number, r: number): number => {
+    const [x, y] = cellCenter(c, r, cfg);
+    return Math.hypot(x - t.point.x, y - t.point.y);
+  };
+  const disp = (t: Tile): number => Math.hypot(t.cx - t.point.x, t.cy - t.point.y);
+  const cmpTiles = (a: Tile, b: Tile): number => byId(a.id, b.id) || a.order - b.order;
+  const occupied = new Map<number, Tile>();
+  const place = (t: Tile, c: number, r: number): void => {
+    t.col = c;
+    t.row = r;
+    [t.cx, t.cy] = cellCenter(c, r, cfg);
+    occupied.set(ckey(c, r), t);
+  };
+
+  // 1. Claim: the tile nearest its cell's centre goes first; a tile whose cell is taken takes
+  //    the free cell nearest its TRUE position among the first ring that has one and the next.
+  const unresolved: string[] = [];
+  const claimOrder = [...tiles].sort((a, b) => disp(a) - disp(b) || cmpTiles(a, b));
+  for (const t of claimOrder) {
+    if (!occupied.has(ckey(t.homeCol, t.homeRow))) {
+      occupied.set(ckey(t.homeCol, t.homeRow), t);
+      continue;
+    }
+    const home = offsetToCube(t.homeCol, t.homeRow, cfg.orientation);
+    let best: { c: number; r: number; d: number } | null = null;
+    let firstRing = 0;
+    for (let k = 1; k <= maxRing; k++) {
+      if (firstRing && k > firstRing + 1) break;
+      for (const cube of cubeRing(home, k)) {
+        const [c, r] = cubeToOffset(cube, cfg.orientation);
+        if (occupied.has(ckey(c, r))) continue;
+        if (!firstRing) firstRing = k;
+        const d = dist(t, c, r);
+        if (!best || d < best.d - 1e-9) best = { c, r, d };
+      }
+    }
+    if (best) place(t, best.c, best.r);
+    else unresolved.push(t.id); // keeps its home cell and overlaps the tile that holds it
+  }
+  // tiles that hold a cell; unresolved tiles never take part in the repair
+  const live = tiles.filter((t) => occupied.get(ckey(t.col, t.row)) === t).sort(cmpTiles);
+  const isLive = new Uint8Array(tiles.length);
+  for (const t of live) isLive[t.idx] = 1;
+
+  // 2. Repair. A pair is out of order when the cells contradict the projected order on an
+  //    axis the points are at least half a step apart on (east-for-west or north-for-south).
+  //    The repair scores two kinds of pair: tiles in adjacent cells, and "order partners",
+  //    tiles whose TRUE positions are within NEAR_PAIR column steps wherever their cells are.
+  //    The partners stop a tile from escaping a bad pair by drifting out of its cluster.
+  const inverted = (a: Tile, b: Tile): boolean => {
+    const pdx = b.point.x - a.point.x;
+    const pdy = b.point.y - a.point.y;
+    const cdx = b.cx - a.cx;
+    const cdy = b.cy - a.cy;
+    const ew =
+      Math.abs(pdx) >= colStep / 2 && Math.abs(cdx) > 1e-6 && Math.sign(pdx) !== Math.sign(cdx);
+    const ns =
+      Math.abs(pdy) >= rowStep / 2 && Math.abs(cdy) > 1e-6 && Math.sign(pdy) !== Math.sign(cdy);
+    return ew || ns;
+  };
+  const RING1 = ringDeltas(cfg.orientation, 1);
+  const RING2 = ringDeltas(cfg.orientation, 2);
+  const RING3 = ringDeltas(cfg.orientation, 3);
+  const parity = (c: number, r: number): number => (flat ? c : r) & 1;
+  const occupantAt = (c: number, r: number): Tile | undefined => occupied.get(ckey(c, r));
+
+  // order partners, found once through a bucket grid of NEAR_PAIR column steps
+  const reach = NEAR_PAIR * colStep;
+  const partners: Tile[][] = tiles.map(() => []);
+  const buckets = new Map<number, Tile[]>();
+  const bucketOf = (t: Tile): [number, number] => [
+    Math.floor(t.point.x / reach),
+    Math.floor(t.point.y / reach),
+  ];
+  for (const t of live) {
+    const [bx, by] = bucketOf(t);
+    const k = ckey(bx, by);
+    const list = buckets.get(k);
+    if (list) list.push(t);
+    else buckets.set(k, [t]);
+  }
+  for (const t of live) {
+    const [bx, by] = bucketOf(t);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const o of buckets.get(ckey(bx + dx, by + dy)) ?? []) {
+          if (o !== t && Math.hypot(o.point.x - t.point.x, o.point.y - t.point.y) <= reach)
+            partners[t.idx].push(o);
+        }
+      }
+    }
+  }
+
+  // out-of-order pairs touching any tile of `group`, each unordered pair counted once
+  const mark = new Uint32Array(tiles.length);
+  let stamp = 0;
+  const badAround = (group: Tile[]): number => {
+    let n = 0;
+    for (let gi = 0; gi < group.length; gi++) {
+      const t = group[gi];
+      stamp++;
+      // a pair inside the group is counted from its earlier member only
+      for (let gj = 0; gj <= gi; gj++) mark[group[gj].idx] = stamp;
+      for (const o of partners[t.idx]) {
+        if (mark[o.idx] === stamp) continue;
+        mark[o.idx] = stamp;
+        if (inverted(t, o)) n++;
+      }
+      for (const [dc, dr] of RING1[parity(t.col, t.row)]) {
+        const o = occupantAt(t.col + dc, t.row + dr);
+        if (!o || mark[o.idx] === stamp) continue;
+        mark[o.idx] = stamp;
+        if (inverted(t, o)) n++;
+      }
+    }
+    return n;
+  };
+
+  // Try moving each tile of `group` to the cell at the same index of `cells` (the group's own
+  // cells permuted, or free cells). Keep it when it lowers (out-of-order pairs, then total
+  // displacement) and no tile that lands on a FREE cell ends more than one column step further
+  // from its true position than it was; otherwise undo.
+  let movedFrom: Delta[] = [];
+  const attempt = (group: Tile[], cells: Delta[]): boolean => {
+    const before = badAround(group);
+    let dBefore = 0;
+    const from: Delta[] = [];
+    const prev: number[] = [];
+    for (const t of group) {
+      const d = disp(t);
+      dBefore += d;
+      prev.push(d);
+      from.push([t.col, t.row]);
+    }
+    for (const t of group) occupied.delete(ckey(t.col, t.row));
+    group.forEach((t, i) => place(t, cells[i][0], cells[i][1]));
+    let dAfter = 0;
+    let escapeOk = true;
+    group.forEach((t, i) => {
+      const d = disp(t);
+      dAfter += d;
+      const ownCell = from.some(([c, r]) => c === t.col && r === t.row);
+      if (!ownCell && d > prev[i] + colStep) escapeOk = false;
+    });
+    if (escapeOk) {
+      const after = badAround(group);
+      if (after < before || (after === before && dAfter < dBefore - 1e-6)) {
+        movedFrom = from;
+        return true;
+      }
+    }
+    for (const t of group) occupied.delete(ckey(t.col, t.row));
+    group.forEach((t, i) => place(t, from[i][0], from[i][1]));
+    return false;
+  };
+
+  const tryTile = (t: Tile): Tile[] | null => {
+    const here: Delta = [t.col, t.row];
+    // swap with, or move into, any cell up to two steps away
+    for (const [dc, dr] of RING2[parity(t.col, t.row)]) {
+      const cell: Delta = [t.col + dc, t.row + dr];
+      const o = occupantAt(cell[0], cell[1]);
+      if (o ? attempt([t, o], [cell, here]) : attempt([t], [cell])) return o ? [t, o] : [t];
+    }
+    // three-tile moves around t: rotate t with two mutually adjacent neighbours, or push a
+    // neighbour into a free cell next to it and take its cell
+    for (const [dc, dr] of RING1[parity(t.col, t.row)]) {
+      const a: Delta = [t.col + dc, t.row + dr];
+      const oa = occupantAt(a[0], a[1]);
+      if (!oa) continue;
+      for (const [ec, er] of RING1[parity(a[0], a[1])]) {
+        const b: Delta = [a[0] + ec, a[1] + er];
+        if (b[0] === t.col && b[1] === t.row) continue;
+        const ob = occupantAt(b[0], b[1]);
+        if (!ob) {
+          if (attempt([t, oa], [a, b])) return [t, oa];
+          continue;
+        }
+        const adjacent = RING1[parity(t.col, t.row)].some(
+          ([fc, fr]) => t.col + fc === b[0] && t.row + fr === b[1],
+        );
+        if (adjacent && attempt([t, oa, ob], [a, b, here])) return [t, oa, ob];
+      }
+    }
+    return null;
+  };
+
+  // Every live tile is tried in id order, pass after pass, until a whole pass changes nothing.
+  // A tile is skipped while nothing it reads has changed since it was last tried and kept its
+  // cell (it would fail again): what tryTile reads is the cells up to three steps around it
+  // and the order partners of the tiles up to two steps around it.
+  const dirty = new Uint8Array(tiles.length).fill(1);
+  const dirtyAround = (c: number, r: number, ring: [Delta[], Delta[]]): void => {
+    const o = occupantAt(c, r);
+    if (o) dirty[o.idx] = 1;
+    for (const [dc, dr] of ring[parity(c, r)]) {
+      const n = occupantAt(c + dc, r + dr);
+      if (n) dirty[n.idx] = 1;
+    }
+  };
+  for (let pass = 0; pass < MAX_REPAIR_PASSES; pass++) {
+    let changed = false;
+    for (const t of live) {
+      if (!dirty[t.idx]) continue;
+      dirty[t.idx] = 0;
+      const moved = tryTile(t);
+      if (!moved) continue;
+      changed = true;
+      moved.forEach((x, i) => {
+        dirtyAround(movedFrom[i][0], movedFrom[i][1], RING3);
+        dirtyAround(x.col, x.row, RING3);
+        for (const p of partners[x.idx]) dirtyAround(p.col, p.row, RING2);
+      });
+    }
+    if (!changed) break;
+  }
+
+  // 3. Report (adjacent cells only) and emit in input order.
+  const outOfOrder: Array<[string, string]> = [];
+  for (const t of live) {
+    for (const [dc, dr] of RING1[parity(t.col, t.row)]) {
+      const o = occupantAt(t.col + dc, t.row + dr);
+      if (!o || cmpTiles(t, o) > 0) continue; // each pair once, from its smaller member
+      if (inverted(t, o)) outOfOrder.push([t.id, o.id]);
+    }
+  }
+  outOfOrder.sort((x, y) => byId(x[0], y[0]) || byId(x[1], y[1]));
+
+  const tileOf = new Map(tiles.map((t) => [t.point, t] as const));
+  const placed = points.map((point) => {
+    const t = tileOf.get(point);
+    const [c, r] = t ? [t.col, t.row] : nearestCell(point.x, point.y, cfg);
+    const [x, y] = cellCenter(c, r, cfg);
+    return { point, radius: cfg.radius, x, y };
+  });
+  const displaced = tiles.filter((t) => t.col !== t.homeCol || t.row !== t.homeRow).length;
+  return { placed, unresolved: unresolved.sort(byId), displaced, outOfOrder };
 }

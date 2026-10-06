@@ -117,6 +117,11 @@ describe("layoutHoneycomb", () => {
   });
 
   it("returns an empty layout for no points", () => {
-    expect(layoutHoneycomb([], cfg, reserves)).toEqual({ placed: [], unresolved: [] });
+    expect(layoutHoneycomb([], cfg, reserves)).toEqual({
+      placed: [],
+      unresolved: [],
+      displaced: 0,
+      outOfOrder: [],
+    });
   });
 });

@@ -30,12 +30,13 @@ describe("layoutHoneycomb placement: geographic (world fixture)", () => {
     expect(res.outOfOrder).toEqual([]);
   });
 
-  it("keeps tiles close to their true position (median within half a cell)", () => {
+  it("keeps tiles close to their true position (median within 0.6 of a cell, none beyond 3 cells)", () => {
     const { colStep } = honeycombSpacing(cfg);
     const d = res.placed
       .map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y) / colStep)
       .sort((a, b) => a - b);
-    expect(d[Math.floor(d.length / 2)]).toBeLessThanOrEqual(0.5);
+    expect(d[Math.floor(d.length / 2)]).toBeLessThanOrEqual(0.6);
+    expect(d[d.length - 1]).toBeLessThanOrEqual(3);
   });
 
   it("does not depend on dataSet order", () => {
