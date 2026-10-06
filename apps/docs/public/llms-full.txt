@@ -961,6 +961,7 @@ Chart-specific props (the shared props above also apply):
 - `positionMode`: `"force" | "precise" | "honeycomb"` (default: `"force"`) - How symbols are placed: "force" (default) runs a one-shot de-overlap simulation that pulls colliding circles apart, while "precise" keeps every symbol at its exact projected lng/lat (overlaps allowed).
 - `shape`: `"circle" | "hexagon"` (default: `"circle"`) - Mark geometry: "circle" (default) or a "hexagon" whose CIRCUMRADIUS is the mark radius - collision, hit-testing and label fitting stay circle-based on `radius`, only the painted outline changes.
 - `honeycomb`: `{ radius?: number; gap?: number; orientation?: "flat" | "pointy"; placement?: "first" | "geographic"; reserve?: "valued" | "all"; }` - Lattice settings for `positionMode: "honeycomb"`: tile circumradius in px (default 11), gap between tile edges in px (default 2), and orientation (default "flat" = a flat edge on top, columns offset; "pointy" = a vertex on top, rows offset).
+- `fit`: `"none" | "width"` (default: `"none"`) - How the chart fits its container (default "none").
 - `colorScale`: `{ domain: number[]; range: string[] }` - Value-driven colour encoding: a resolved hex `range` keyed to a numeric `domain`, built into a d3 `scaleThreshold` (values outside the domain clamp to the first/last colour).
 - `noDataColor`: `string` (default: `DEFAULT_NO_DATA_COLOR`) - Fill for items without a `value` (default `#d2d7dd`, ChoroplethMap's no-data grey).
 - `markers`: `SymbolMapMarker[]` - Decorative pins drawn above the symbols (a home location, an office).

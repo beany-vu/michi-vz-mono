@@ -516,6 +516,10 @@
         <h2>Hexagon tiles on a honeycomb + colorScale + markers</h2>
         <michi-vz-symbol-map-chart id="symbolHex"></michi-vz-symbol-map-chart>
         <michi-vz-symbol-map-chart id="symbolHexGeo"></michi-vz-symbol-map-chart>
+        <michi-vz-symbol-map-chart
+          id="symbolHexFit"
+          style="display: block; width: 300px"
+        ></michi-vz-symbol-map-chart>
       </div>
     </div>
     <h2>
@@ -1450,6 +1454,24 @@
           showLabels: false,
           width: 520,
           height: 400,
+        });
+        // fit: "width": the layout is computed at width x height (600 x 300) and the svg is scaled to
+        // its 300 px container (viewBox + width 100%), so the tiles never move when the container resizes.
+        const symbolHexFitEl = document.getElementById("symbolHexFit");
+        Object.assign(symbolHexFitEl, {
+          dataSet: [
+            { id: "P", label: "P", lng: -20, lat: 0, value: 10 },
+            { id: "Q", label: "Q", lng: 20, lat: 10, value: 40 },
+          ],
+          chartTitle: "SymbolMap fit width",
+          shape: "hexagon",
+          positionMode: "honeycomb",
+          honeycomb: { radius: 14, gap: 2, placement: "geographic", reserve: "all" },
+          projection: "geoMercator",
+          fit: "width",
+          showLabels: false,
+          width: 600,
+          height: 300,
         });
         // De-overlap sanity check: two items at the EXACT same lng/lat must settle to
         // different, non-overlapping pixel positions once the force simulation runs.
@@ -3023,6 +3045,27 @@
               Math.abs(Number(pm[1]) + 12 - g("Middle").x) < 0.5 &&
               Math.abs(Number(pm[2]) + 24 - g("Middle").y) < 0.5,
             "SYMBOL HEX GEO: the tile marker's tip sits on Middle's displaced tile (its own lng/lat is far away)",
+          );
+
+          // ---- SymbolMap fit width ----
+          const fitSvg = symbolHexFitEl.querySelector("svg");
+          const fitRect = fitSvg && fitSvg.getBoundingClientRect();
+          log(
+            fitSvg && fitSvg.getAttribute("viewBox") === "0 0 600 300",
+            "SYMBOL FIT: svg viewBox is the design size",
+          );
+          log(
+            fitRect && Math.abs(fitRect.width - 300) < 1,
+            `SYMBOL FIT: drawn at the 300px container width (got ${fitRect && fitRect.width})`,
+          );
+          const fitCtx = symbolHexFitEl.getContext();
+          const p = fitCtx && fitCtx.symbols.find((s) => s.id === "P");
+          symbolHexFitEl.style.width = "600px";
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const p2 = symbolHexFitEl.getContext().symbols.find((s) => s.id === "P");
+          log(
+            p && p2 && p.x === p2.x && p.y === p2.y,
+            "SYMBOL FIT: resizing the container does not move tiles",
           );
 
           const symCtx = symbolSvgEl.getContext();

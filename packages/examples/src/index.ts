@@ -3288,7 +3288,7 @@ const symbolMap: Example<SymbolMapChartProps>[] = [
     id: "symbol-map-hex-geographic",
     title: "Crowded region, neighbours kept in order (hexagon tiles)",
     description:
-      'Geographic honeycomb placement: `honeycomb.placement: "geographic"` lets the tile nearest a cell keep it, sends a displaced tile to the free cell nearest its true position, and swaps neighbours that would read east-for-west or north-for-south. `reserve: "all"` makes tiles without a value keep their cell too, so switching values never reshuffles the map. The pin uses `tile` to sit on a tile wherever it lands. Demo numbers only.',
+      'Geographic honeycomb placement: `honeycomb.placement: "geographic"` lets the tile nearest a cell keep it, sends a displaced tile to the free cell nearest its true position, and swaps neighbours that would read east-for-west or north-for-south. `reserve: "all"` makes tiles without a value keep their cell too, so switching values never reshuffles the map. The pin uses `tile` to sit on a tile wherever it lands. `fit: "width"` lays the map out once at its width and scales the drawing to the page, so tiles never move when the window resizes. Demo numbers only.',
     element: "michi-vz-symbol-map-chart",
     props: {
       title: "Crowded region, neighbours kept in order (hexagon tiles)",
@@ -3299,6 +3299,7 @@ const symbolMap: Example<SymbolMapChartProps>[] = [
       shape: "hexagon",
       positionMode: "honeycomb",
       honeycomb: { radius: 11, gap: 2, placement: "geographic", reserve: "all" },
+      fit: "width",
       showLabels: false,
       colorScale: {
         domain: [20, 40, 60, 80],
