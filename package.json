@@ -61,6 +61,12 @@
       "devalue@5": "^5.9.2",
       "source-map-js@1": "^1.2.2",
       "vue@3": "^3.5.42"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-vfj7-8cjw-p6xm",
+        "GHSA-hp3w-g68c-fv3c"
+      ]
     }
   }
 }
