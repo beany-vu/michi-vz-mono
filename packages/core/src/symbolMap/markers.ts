@@ -1,5 +1,7 @@
 // SymbolMap marker pins: decorative glyphs drawn ABOVE the symbols at a lng/lat
-// (a home location, an office, a port). They take no part in layout or
+// (a home location, an office, a port), or on a tile when `tile` names one (the
+// pin then follows the tile's laid-out cell, which honeycomb placement can move
+// off its true position). They take no part in layout or
 // hit-testing and have no tooltip - a consumer that needs interactivity draws
 // its own overlay from the context's projected `x`/`y`. The built-in glyph is a
 // 24x24 map pin (teardrop with a hole) whose TIP sits at the point; a custom
@@ -34,10 +36,11 @@ export interface SymbolMapMarkerMark {
 export function buildSymbolMapMarkers(
   markers: SymbolMapMarker[] | undefined,
   project: (lng: number, lat: number) => [number, number] | null,
+  tileAt?: (ref: string) => [number, number] | null,
 ): SymbolMapMarkerMark[] {
   const out: SymbolMapMarkerMark[] = [];
   (markers ?? []).forEach((m, i) => {
-    const p = project(m.lng, m.lat);
+    const p = (m.tile && tileAt ? tileAt(m.tile) : null) ?? project(m.lng, m.lat);
     if (!p) return;
     const [w, h] = m.pathSize ?? [DEFAULT_MARKER_SIZE, DEFAULT_MARKER_SIZE];
     const size = m.size ?? DEFAULT_MARKER_SIZE;

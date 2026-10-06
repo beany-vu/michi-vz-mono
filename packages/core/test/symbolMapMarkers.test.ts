@@ -138,3 +138,24 @@ describe("svg markers + hexagon marks", () => {
     ).not.toThrow();
   });
 });
+
+describe("buildSymbolMapMarkers with tile", () => {
+  const tileAt = (ref: string): [number, number] | null => (ref === "home" ? [100, 50] : null);
+
+  it("anchors the pin tip on the tile when tile resolves", () => {
+    const [m] = buildSymbolMapMarkers([{ lng: 10, lat: 5, tile: "home" }], project, tileAt);
+    expect([m.x, m.y]).toEqual([100, 50]);
+    expect(m.tx).toBe(88);
+    expect(m.ty).toBe(26);
+  });
+
+  it("falls back to lng/lat when the tile is unknown", () => {
+    const [m] = buildSymbolMapMarkers([{ lng: 10, lat: 5, tile: "missing" }], project, tileAt);
+    expect([m.x, m.y]).toEqual([20, 10]);
+  });
+
+  it("ignores tile when no resolver is given", () => {
+    const [m] = buildSymbolMapMarkers([{ lng: 10, lat: 5, tile: "home" }], project);
+    expect([m.x, m.y]).toEqual([20, 10]);
+  });
+});

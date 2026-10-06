@@ -169,3 +169,44 @@ describe("SymbolMap honeycomb placement props (engine)", () => {
     expect(outOfOrder).toEqual([]);
   });
 });
+
+describe("SymbolMap marker on a displaced tile (engine)", () => {
+  it("draws the pin tip on the tile's final cell, by id then label", () => {
+    const el = host();
+    const chart = mountSymbolMapChart(el, {
+      ...base,
+      honeycomb: { placement: "geographic", reserve: "all" },
+      dataSet: WORLD_TILES.map((t) => ({ ...t })),
+      markers: [
+        { lng: 0, lat: 0, tile: "poland", label: "by id" },
+        { lng: 0, lat: 0, tile: "Germany", label: "by label" },
+        { lng: 10, lat: 52, tile: "nowhere", label: "fallback" },
+      ],
+    });
+    const ctx = chart.getContext()!;
+    const sym = (id: string) => ctx.symbols.find((s) => s.id === id)!;
+    const tip = (label: string) => {
+      const p = el.querySelector(`path.symbol-map-marker[data-label="${label}"]`)!;
+      const [, tx, ty] = /translate\(([-\d.]+),\s*([-\d.]+)\)/
+        .exec(p.getAttribute("transform")!)!
+        .map(Number);
+      return [tx + 12, ty + 24];
+    };
+    expect(tip("by id")[0]).toBeCloseTo(sym("poland").x, 1);
+    expect(tip("by id")[1]).toBeCloseTo(sym("poland").y, 1);
+    expect(tip("by label")[0]).toBeCloseTo(sym("germany").x, 1);
+    expect(ctx.markers.map((m) => m.label)).toEqual(["by id", "by label", "fallback"]);
+  });
+
+  it("falls back to lng/lat when the named tile is filtered out", () => {
+    const el = host();
+    mountSymbolMapChart(el, {
+      ...base,
+      honeycomb: { placement: "geographic", reserve: "all" },
+      dataSet: WORLD_TILES.map((t) => ({ ...t })),
+      disabledItems: ["Poland"],
+      markers: [{ lng: 19, lat: 52, tile: "poland", label: "hidden tile" }],
+    });
+    expect(el.querySelector('path.symbol-map-marker[data-label="hidden tile"]')).not.toBeNull();
+  });
+});

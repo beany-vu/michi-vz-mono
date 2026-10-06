@@ -2556,6 +2556,10 @@ export interface SymbolMapMarker {
   id?: string;
   lng: number;
   lat: number;
+  /** Put the pin on a tile instead of at lng/lat: the tile's `id` (checked first) or
+   * `label`. The pin follows the tile wherever the layout placed it (honeycomb tiles can
+   * sit off their true position). Falls back to `lng`/`lat` when no laid-out tile matches. */
+  tile?: string;
   /** Accessible name / `data-label`; not rendered as text. */
   label?: string;
   /** Fill (default "#333"). */

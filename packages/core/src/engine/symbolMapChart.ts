@@ -22,6 +22,7 @@ import {
   DEFAULT_PROJECTION,
 } from "../symbolMap/scales";
 import { layoutSymbolMap } from "../symbolMap/layout";
+import type { SymbolMapLayoutPoint } from "../symbolMap/layout";
 import { layoutHoneycomb } from "../symbolMap/honeycomb";
 import { buildSymbolMapMarkers } from "../symbolMap/markers";
 import { buildSymbolMapRenderModel, buildSymbolMapBackdrop } from "../symbolMap/renderModel";
@@ -402,6 +403,13 @@ export function mountSymbolMapChart(
         radiusOf: (point) => effectiveRadiusOf(point.node),
       });
     }
+    const laid: SymbolMapLayoutPoint[] = laidOut;
+    // marker `tile`: id first, then label; null -> the marker falls back to lng/lat
+    const tileAt = (ref: string): [number, number] | null => {
+      const hit =
+        laid.find((l) => l.point.node.id === ref) ?? laid.find((l) => l.point.node.label === ref);
+      return hit ? [hit.x, hit.y] : null;
+    };
 
     const backdrop = hasGeography
       ? buildSymbolMapBackdrop(normalizeGeography(props.geography!), projection)
@@ -415,7 +423,7 @@ export function mountSymbolMapChart(
       { highlightItems: props.highlightItems ?? [], noDataColor: r.noDataColor },
       projection,
       backdrop,
-      buildSymbolMapMarkers(props.markers, projected.project),
+      buildSymbolMapMarkers(props.markers, projected.project, tileAt),
     );
 
     clear(svg);
