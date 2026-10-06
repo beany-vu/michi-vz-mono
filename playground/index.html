@@ -1424,28 +1424,32 @@
           width: 520,
           height: 320,
         });
-        // Geographic honeycomb: a crowded block where "first" placement would scramble the
-        // order; every tile reserves (one has no value), and the pin sits on a tile.
+        // Geographic honeycomb: a crowded block where "first" placement scrambles the order.
+        // Middle and East sit 0.3 degrees apart but a tile has a 55 px radius, so they want the
+        // same cell: "first" gives it to Middle (dataSet order) and walks East to the west of it,
+        // "geographic" gives it to East (nearer its centre) and moves Middle to the free cell
+        // nearest its true position. Every tile reserves (North has no value), and the pin sits
+        // on Middle's displaced tile while its own lng/lat is far away, so only `tile` puts it there.
         const symbolHexGeoEl = document.getElementById("symbolHexGeo");
         Object.assign(symbolHexGeoEl, {
           dataSet: [
             { id: "West", label: "West", lng: 0, lat: 0, value: 10 },
             { id: "Middle", label: "Middle", lng: 1.5, lat: 0.2, value: 20 },
-            { id: "East", label: "East", lng: 3, lat: 0, value: 30 },
+            { id: "East", label: "East", lng: 1.8, lat: 0, value: 30 },
             { id: "North", label: "North", lng: 1.4, lat: 2.4 },
             { id: "South", label: "South", lng: 1.6, lat: -2.4, value: 50 },
           ],
           chartTitle: "SymbolMap geographic honeycomb",
           shape: "hexagon",
           positionMode: "honeycomb",
-          honeycomb: { radius: 14, gap: 2, placement: "geographic", reserve: "all" },
+          honeycomb: { radius: 55, gap: 2, placement: "geographic", reserve: "all" },
           colorScale: { domain: [25, 45], range: ["#c6dbef", "#4292c6", "#08306b"] },
           noDataColor: "#e6e6e6",
-          markers: [{ lng: 0, lat: 40, tile: "Middle", label: "OnMiddle", color: "#b8860b" }],
+          markers: [{ lng: 0, lat: 40, tile: "Middle", label: "OnDisplaced", color: "#b8860b" }],
           projection: "geoMercator",
           showLabels: false,
           width: 520,
-          height: 320,
+          height: 400,
         });
         // De-overlap sanity check: two items at the EXACT same lng/lat must settle to
         // different, non-overlapping pixel positions once the force simulation runs.
@@ -3000,15 +3004,25 @@
               g("North").y < g("South").y,
             "SYMBOL HEX GEO: West < Middle < East and North above South",
           );
+          log(
+            geoCtx && g("South").y > g("Middle").y && g("North").y < g("Middle").y,
+            "SYMBOL HEX GEO: South is below Middle and North above it (Middle's displaced tile keeps the vertical order)",
+          );
+          log(
+            geoCtx && geoCtx.stats.displacedCount > 0,
+            "SYMBOL HEX GEO: the crowding displaced at least one tile (displacedCount > 0)",
+          );
           log(geoCtx && geoCtx.stats.outOfOrderCount === 0, "SYMBOL HEX GEO: 0 out-of-order pairs");
-          const pin = symbolHexGeoEl.querySelector('path.symbol-map-marker[data-label="OnMiddle"]');
+          const pin = symbolHexGeoEl.querySelector(
+            'path.symbol-map-marker[data-label="OnDisplaced"]',
+          );
           const pm =
             pin && /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(pin.getAttribute("transform"));
           log(
             pm &&
               Math.abs(Number(pm[1]) + 12 - g("Middle").x) < 0.5 &&
               Math.abs(Number(pm[2]) + 24 - g("Middle").y) < 0.5,
-            "SYMBOL HEX GEO: the tile marker's tip sits on Middle's tile",
+            "SYMBOL HEX GEO: the tile marker's tip sits on Middle's displaced tile (its own lng/lat is far away)",
           );
 
           const symCtx = symbolSvgEl.getContext();
