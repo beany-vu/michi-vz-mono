@@ -1,12 +1,12 @@
-// SymbolMap marker pins: decorative glyphs drawn ABOVE the symbols at a lng/lat
-// (a home location, an office, a port), or on a tile when `tile` names one (the
-// pin then follows the tile's laid-out cell, which honeycomb placement can move
-// off its true position). They take no part in layout or
-// hit-testing and have no tooltip - a consumer that needs interactivity draws
-// its own overlay from the context's projected `x`/`y`. The built-in glyph is a
-// 24x24 map pin (teardrop with a hole) whose TIP sits at the point; a custom
-// `path` in its own `pathSize` box is scaled uniformly to `size` px tall and
-// anchored the same way (bottom-centre of the box on the point).
+// SymbolMap marker pins: decorative glyphs drawn ABOVE the symbols at a lng/lat (a
+// home location, an office, a port), or on a tile when `tile` names one (the pin
+// then follows the tile's laid-out cell, which honeycomb placement can move off its
+// true position). They take no part in layout or hit-testing and have no tooltip -
+// a consumer that needs interactivity draws its own overlay from the context's
+// projected `x`/`y`. The built-in glyph is a 24x24 map pin (teardrop with a hole)
+// whose TIP sits at the point; a custom `path` in its own `pathSize` box is scaled
+// uniformly to `size` px tall and anchored the same way (bottom-centre of the box on
+// the point).
 import type { SymbolMapMarker } from "../types";
 
 /** Built-in 24x24 map-pin glyph; the tip is at (12, 24). */

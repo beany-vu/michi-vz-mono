@@ -24,6 +24,7 @@ import {
 import { layoutSymbolMap } from "../symbolMap/layout";
 import type { SymbolMapLayoutPoint } from "../symbolMap/layout";
 import { layoutHoneycomb } from "../symbolMap/honeycomb";
+import type { HoneycombPlacement } from "../symbolMap/honeycomb";
 import { buildSymbolMapMarkers } from "../symbolMap/markers";
 import { buildSymbolMapRenderModel, buildSymbolMapBackdrop } from "../symbolMap/renderModel";
 import type { SymbolMapMark, SymbolMapRenderModel } from "../symbolMap/renderModel";
@@ -85,7 +86,7 @@ interface Resolved {
     radius: number;
     gap: number;
     orientation: "flat" | "pointy";
-    placement: "first" | "geographic";
+    placement: HoneycombPlacement;
     reserve: "valued" | "all";
   };
   noDataColor: string;

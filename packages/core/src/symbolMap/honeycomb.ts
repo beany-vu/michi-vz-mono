@@ -27,7 +27,9 @@
 // north-for-south). The repair scores tiles in adjacent cells AND tiles whose true positions
 // are within 1.5 column steps wherever their cells are, so no tile escapes a bad pair by
 // drifting out of its cluster; a tile moved into a free cell may end at most one column
-// step further from its true position. Independent of dataSet order.
+// step further from its true position. Independent of dataSet order. A displaced tile
+// searches at most `maxRing` rings for a cell; one that finds none is `unresolved` (the
+// engine reports it as `layout-overflow`).
 // Both placements measure `outOfOrder`: the pairs of tiles in adjacent cells that read in the
 // wrong order (so "first" can be compared with "geographic"); only "geographic" works to
 // remove them.
@@ -136,13 +138,18 @@ const key = (col: number, row: number): string => `${col},${row}`;
 export type HoneycombPlacement = "first" | "geographic";
 
 export interface HoneycombLayoutOptions {
-  /** How far a displaced tile may walk, in hex rings (default 6). */
+  /** How far a displaced tile may walk, in hex rings (default 6). A tile that finds no free
+   * cell within `maxRing` rings keeps its cell and is listed in `unresolved` (the engine
+   * reports it as a `layout-overflow` warning). */
   maxRing?: number;
   /** "first" (default): dataSet order keeps a cell, later tiles take the first free cell of a
    * fixed ring walk. "geographic": the tile nearest a cell's centre keeps it, a displaced tile
    * takes the free cell nearest its true position, then a repair swaps, moves and rotates
-   * tiles while that lowers the out-of-order pairs (tiles in adjacent cells, and tiles whose
-   * true positions are within 1.5 column steps), then the total displacement. */
+   * tiles (a swap or move reaches up to two steps away; a push moves a neighbour into a free
+   * cell next to it) while that lowers the out-of-order pairs (tiles in adjacent cells, and
+   * tiles whose true positions are within 1.5 column steps), then the total displacement. A
+   * tile moved into a free cell may end at most one column step further from its true
+   * position. */
   placement?: HoneycombPlacement;
 }
 
@@ -200,7 +207,9 @@ function ringDeltas(orientation: HexOrientation, k: number): [Delta[], Delta[]] 
   return [forParity(0), forParity(1)];
 }
 
-// numeric cell key; Map keys use SameValueZero, so -0 and 0 are the same cell
+// numeric cell key: col * 2^20 + row. Unique while |row| < 2^19 (and |col| < 2^33, the safe-integer
+// limit), far beyond any lattice a plot can hold. Map keys use SameValueZero, so -0 and 0 are the
+// same cell.
 const ckey = (col: number, row: number): number => col * 1048576 + row;
 
 /** What the out-of-order scan reads from a tile that holds a cell. */

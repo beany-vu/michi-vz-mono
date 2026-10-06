@@ -1,4 +1,5 @@
 // Public, framework-agnostic types for the engine.
+import type { HoneycombPlacement } from "./symbolMap/honeycomb";
 
 export type XaxisDataType = "date_annual" | "date_monthly" | "number" | "band";
 export type Shape = "circle" | "square" | "triangle";
@@ -2549,8 +2550,9 @@ export interface SymbolMapDataItem {
   offset?: { dx: number; dy: number };
 }
 
-/** A decorative pin drawn above the symbols at a lng/lat (e.g. a home location).
- * Not laid out, not hit-tested, no tooltip; style via `.symbol-map-marker`. */
+/** A decorative pin drawn above the symbols at a lng/lat, or on a tile when `tile` names one
+ * (e.g. a home location). Not laid out, not hit-tested, no tooltip; style via
+ * `.symbol-map-marker`. */
 export interface SymbolMapMarker {
   /** Stable id (default `marker-<index>`); surfaces in the context. */
   id?: string;
@@ -2657,7 +2659,7 @@ export interface SymbolMapChartProps {
     radius?: number;
     gap?: number;
     orientation?: "flat" | "pointy";
-    placement?: "first" | "geographic";
+    placement?: HoneycombPlacement;
     reserve?: "valued" | "all";
   };
   /** Value-driven colour encoding: a resolved hex `range` keyed to a numeric `domain`,
@@ -2755,7 +2757,8 @@ export interface SymbolMapChartContext extends BaseChartContext {
     max: { id: string; label: string; value: number } | null;
     /** Visible items without a `value` (painted `noDataColor`). */
     noValueCount: number;
-    /** Honeycomb only: tiles placed in a cell other than their nearest one (0 otherwise). */
+    /** Honeycomb only: reserving tiles placed in a cell other than their nearest one (0
+     * otherwise). */
     displacedCount: number;
     /** Honeycomb only: neighbouring tile pairs in the wrong order (0 otherwise). Measured for
      * every placement; under "geographic" this is what is left after repair. The
@@ -4030,7 +4033,10 @@ export interface DataWarning {
    * samples is skipped; non-finite samples are dropped), `duplicate-date` (two labels
    * on one date in trend mode), `duplicate-label` (snapshot mode) and `ignored-option`
    * (a removed prop, or per-item `density` / `lean`).
-   * - `layout-out-of-order`: SymbolMap honeycomb with `placement: "geographic"` left neighbouring tiles in the wrong order (named in the message).
+   *
+   * SymbolMap reports:
+   * - `layout-out-of-order`: honeycomb with `placement: "geographic"` left neighbouring tiles
+   *   in the wrong order (named in the message).
    */
   type:
     | "non-finite-value"
