@@ -1,5 +1,4 @@
 // Public, framework-agnostic types for the engine.
-import type { HoneycombPlacement } from "./symbolMap/honeycomb";
 
 export type XaxisDataType = "date_annual" | "date_monthly" | "number" | "band";
 export type Shape = "circle" | "square" | "triangle";
@@ -2659,7 +2658,7 @@ export interface SymbolMapChartProps {
     radius?: number;
     gap?: number;
     orientation?: "flat" | "pointy";
-    placement?: HoneycombPlacement;
+    placement?: "first" | "geographic";
     reserve?: "valued" | "all";
   };
   /** Value-driven colour encoding: a resolved hex `range` keyed to a numeric `domain`,
