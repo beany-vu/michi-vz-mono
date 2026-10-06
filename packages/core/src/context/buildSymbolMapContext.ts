@@ -19,6 +19,8 @@ export interface BuildSymbolMapContextInput {
   disabledItems?: string[];
   shape: "circle" | "hexagon";
   positionMode: "force" | "precise" | "honeycomb";
+  displacedCount?: number;
+  outOfOrderCount?: number;
   colorScale?: { domain: number[]; range: string[] };
   markers: Array<{ id: string; label: string; lng: number; lat: number }>;
 }
@@ -79,6 +81,8 @@ export function buildSymbolMapContext(input: BuildSymbolMapContextInput): Symbol
       min,
       max,
       noValueCount,
+      displacedCount: input.displacedCount ?? 0,
+      outOfOrderCount: input.outOfOrderCount ?? 0,
     },
     symbols,
     shape: input.shape,

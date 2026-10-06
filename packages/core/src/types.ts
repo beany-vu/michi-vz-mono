@@ -2634,8 +2634,27 @@ export interface SymbolMapChartProps {
   /** Lattice settings for `positionMode: "honeycomb"`: tile circumradius in px
    * (default 11), gap between tile edges in px (default 2), and orientation
    * (default "flat" = a flat edge on top, columns offset; "pointy" = a vertex on
-   * top, rows offset). Also sets the hexagon outline orientation for `shape`. */
-  honeycomb?: { radius?: number; gap?: number; orientation?: "flat" | "pointy" };
+   * top, rows offset). Also sets the hexagon outline orientation for `shape`.
+   * - `placement` (default "first"): how a crowded cell is shared. "first" resolves
+   *   collisions in `dataSet` order with a fixed ring walk (stable, but a displaced tile
+   *   can land on the wrong side of its neighbours). "geographic" keeps neighbours in
+   *   their real order: the tile nearest a cell's centre keeps it, a displaced tile takes
+   *   the free cell nearest its true position, and a repair pass swaps or nudges
+   *   neighbours that read east-for-west or north-for-south. Independent of `dataSet`
+   *   order; leftover pairs are counted in `stats.outOfOrderCount` and reported as a
+   *   `layout-out-of-order` warning.
+   * - `reserve` (default "valued"): which tiles claim a cell. "valued" = only tiles with a
+   *   `value` (no-data tiles never push real data around); "all" = every tile, so the
+   *   layout does not change when the values do (a map that switches between products
+   *   or years). Tiles removed by `disabledItems` or `radiusVisibleMin` take no part in
+   *   the layout either way. */
+  honeycomb?: {
+    radius?: number;
+    gap?: number;
+    orientation?: "flat" | "pointy";
+    placement?: "first" | "geographic";
+    reserve?: "valued" | "all";
+  };
   /** Value-driven colour encoding: a resolved hex `range` keyed to a numeric `domain`,
    * built into a d3 `scaleThreshold` (values outside the domain clamp to the first/last
    * colour). Precedence: `colorsMapping[label]` > `colorScale(value)` > the item's `color`
@@ -2731,6 +2750,11 @@ export interface SymbolMapChartContext extends BaseChartContext {
     max: { id: string; label: string; value: number } | null;
     /** Visible items without a `value` (painted `noDataColor`). */
     noValueCount: number;
+    /** Honeycomb only: tiles placed in a cell other than their nearest one (0 otherwise). */
+    displacedCount: number;
+    /** Honeycomb `placement: "geographic"` only: neighbouring tile pairs still in the wrong
+     * order after repair (0 otherwise). */
+    outOfOrderCount: number;
   };
   symbols: SymbolMapSymbolContext[];
   /** Effective mark shape and placement mode. */
@@ -4000,6 +4024,7 @@ export interface DataWarning {
    * samples is skipped; non-finite samples are dropped), `duplicate-date` (two labels
    * on one date in trend mode), `duplicate-label` (snapshot mode) and `ignored-option`
    * (a removed prop, or per-item `density` / `lean`).
+   * - `layout-out-of-order`: SymbolMap honeycomb with `placement: "geographic"` left neighbouring tiles in the wrong order (named in the message).
    */
   type:
     | "non-finite-value"
@@ -4009,6 +4034,7 @@ export interface DataWarning {
     | "non-monotonic-date"
     | "duplicate-date"
     | "layout-overflow"
+    | "layout-out-of-order"
     | "non-positive-log-value"
     | "unmatched-dataset-id"
     | "missing-feature-id"

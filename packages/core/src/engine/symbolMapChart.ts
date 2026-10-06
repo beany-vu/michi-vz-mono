@@ -80,7 +80,13 @@ interface Resolved {
   radiusRange: [number, number];
   positionMode: "force" | "precise" | "honeycomb";
   shape: "circle" | "hexagon";
-  honeycomb: { radius: number; gap: number; orientation: "flat" | "pointy" };
+  honeycomb: {
+    radius: number;
+    gap: number;
+    orientation: "flat" | "pointy";
+    placement: "first" | "geographic";
+    reserve: "valued" | "all";
+  };
   noDataColor: string;
   geographyColor: string;
   strokeColor: string;
@@ -106,6 +112,8 @@ function resolve(p: SymbolMapChartProps): Resolved {
       radius: p.honeycomb?.radius ?? DEFAULT_HONEYCOMB.radius,
       gap: p.honeycomb?.gap ?? DEFAULT_HONEYCOMB.gap,
       orientation: p.honeycomb?.orientation ?? DEFAULT_HONEYCOMB.orientation,
+      placement: p.honeycomb?.placement ?? "first",
+      reserve: p.honeycomb?.reserve ?? "valued",
     },
     noDataColor: p.noDataColor ?? DEFAULT_NO_DATA_COLOR,
     geographyColor: p.geographyColor ?? DEFAULT_GEOGRAPHY_COLOR,
@@ -364,14 +372,22 @@ export function mountSymbolMapChart(
     // sim, which trades positional accuracy for readability - see the
     // positionMode JSDoc for when that trade-off is NOT acceptable.
     // "honeycomb": equal tiles snapped to a hex lattice (see symbolMap/honeycomb.ts);
-    // reserving = items with a value. Overflow (no free cell within the ring walk)
-    // is reported through onDataWarning below.
+    // reserving = items with a value (or every item with `reserve: "all"`). Overflow (no
+    // free cell within the ring walk) and leftover wrong-order neighbours ("geographic")
+    // are reported through onDataWarning below.
     let honeycombUnresolved: string[] = [];
+    let honeycombDisplaced = 0;
+    let honeycombOutOfOrder: Array<[string, string]> = [];
     let laidOut;
     if (r.positionMode === "honeycomb") {
-      const hc = layoutHoneycomb(points, r.honeycomb, (pt) => pt.node.hasValue);
+      const reserveAll = r.honeycomb.reserve === "all";
+      const hc = layoutHoneycomb(points, r.honeycomb, (pt) => reserveAll || pt.node.hasValue, {
+        placement: r.honeycomb.placement,
+      });
       laidOut = hc.placed;
       honeycombUnresolved = hc.unresolved;
+      honeycombDisplaced = hc.displaced;
+      honeycombOutOfOrder = hc.outOfOrder;
     } else if (r.positionMode === "precise") {
       laidOut = points.map((point) => ({
         point,
@@ -490,6 +506,8 @@ export function mountSymbolMapChart(
       disabledItems: props.disabledItems,
       shape: r.shape,
       positionMode: r.positionMode,
+      displacedCount: honeycombDisplaced,
+      outOfOrderCount: honeycombOutOfOrder.length,
       colorScale: props.colorScale,
       markers: model.markers.map((m) => ({ id: m.id, label: m.label, lng: m.lng, lat: m.lat })),
     });
@@ -513,6 +531,12 @@ export function mountSymbolMapChart(
         warnings.push({
           type: "layout-overflow",
           message: `SymbolMap honeycomb: ${honeycombUnresolved.length} tile(s) found no free cell within 6 rings and overlap a neighbour: ${honeycombUnresolved.join(", ")}.`,
+        });
+      }
+      if (honeycombOutOfOrder.length > 0) {
+        warnings.push({
+          type: "layout-out-of-order",
+          message: `SymbolMap honeycomb: ${honeycombOutOfOrder.length} neighbouring tile pair(s) still read in the wrong order after repair: ${honeycombOutOfOrder.map(([a, b]) => `${a}/${b}`).join(", ")}.`,
         });
       }
       if (warnings.length > 0) baseProps.onDataWarning(warnings);

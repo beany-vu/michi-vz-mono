@@ -374,7 +374,12 @@ export {
 export { layoutSymbolMap } from "./symbolMap/layout";
 export { hexagonPath, hexagonVertices } from "./symbolMap/shape";
 export { layoutHoneycomb, honeycombSpacing, cellCenter, nearestCell } from "./symbolMap/honeycomb";
-export type { HoneycombConfig, HoneycombResult } from "./symbolMap/honeycomb";
+export type {
+  HoneycombConfig,
+  HoneycombResult,
+  HoneycombPlacement,
+  HoneycombLayoutOptions,
+} from "./symbolMap/honeycomb";
 export { buildSymbolMapMarkers, DEFAULT_MARKER_PATH } from "./symbolMap/markers";
 export type { SymbolMapMarkerMark } from "./symbolMap/markers";
 export type { SymbolShape, HexOrientation } from "./symbolMap/shape";
