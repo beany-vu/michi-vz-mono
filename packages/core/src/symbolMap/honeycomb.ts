@@ -27,8 +27,10 @@
 // north-for-south). The repair scores tiles in adjacent cells AND tiles whose true positions
 // are within 1.5 column steps wherever their cells are, so no tile escapes a bad pair by
 // drifting out of its cluster; a tile moved into a free cell may end at most one column
-// step further from its true position. Independent of dataSet order. Leftover pairs of
-// tiles in adjacent cells are reported in `outOfOrder`.
+// step further from its true position. Independent of dataSet order.
+// Both placements measure `outOfOrder`: the pairs of tiles in adjacent cells that read in the
+// wrong order (so "first" can be compared with "geographic"); only "geographic" works to
+// remove them.
 // Non-reserving tiles are placed but never claim a cell (the engine decides who
 // reserves: tiles with a value, or every tile with `reserve: "all"`).
 // Pure and deterministic: no randomness, no timers.
@@ -151,9 +153,10 @@ export interface HoneycombResult {
   unresolved: string[];
   /** Reserving tiles that ended in a cell other than their nearest one. */
   displaced: number;
-  /** "geographic" only: reserving tiles in ADJACENT cells whose cells contradict their
-   * projected order on an axis they are at least half a step apart on, as [idA, idB] with
-   * idA < idB, sorted. Always [] for "first". */
+  /** Reserving tiles in ADJACENT cells whose cells contradict their projected order on an
+   * axis they are at least half a step apart on, as [idA, idB] with idA < idB, sorted.
+   * Measured for every placement; under "geographic" it is what is left after the repair.
+   * Tiles in `unresolved` (they overlap another tile) are not counted. */
   outOfOrder: Array<[string, string]>;
 }
 
@@ -175,64 +178,6 @@ export function layoutHoneycomb(
   return opts.placement === "geographic"
     ? layoutGeographic(points, cfg, reserves, maxRing)
     : layoutFirst(points, cfg, reserves, maxRing);
-}
-
-function layoutFirst(
-  points: ProjectedPoint[],
-  cfg: HoneycombConfig,
-  reserves: (point: ProjectedPoint) => boolean,
-  maxRing: number,
-): HoneycombResult {
-  const placed: SymbolMapLayoutPoint[] = [];
-  const unresolved: string[] = [];
-  const occupied = new Set<string>();
-  let displaced = 0;
-
-  for (const point of points) {
-    const [homeCol, homeRow] = nearestCell(point.x, point.y, cfg);
-    let col = homeCol;
-    let row = homeRow;
-    if (reserves(point)) {
-      if (occupied.has(key(col, row))) {
-        let found = false;
-        const center = offsetToCube(col, row, cfg.orientation);
-        for (let k = 1; k <= maxRing && !found; k++) {
-          for (const c of cubeRing(center, k)) {
-            const [cc, rr] = cubeToOffset(c, cfg.orientation);
-            if (!occupied.has(key(cc, rr))) {
-              col = cc;
-              row = rr;
-              found = true;
-              break;
-            }
-          }
-        }
-        if (!found) unresolved.push(point.node.id);
-      }
-      occupied.add(key(col, row));
-      if (col !== homeCol || row !== homeRow) displaced++;
-    }
-    const [x, y] = cellCenter(col, row, cfg);
-    placed.push({ point, radius: cfg.radius, x, y });
-  }
-
-  return { placed, unresolved, displaced, outOfOrder: [] };
-}
-
-interface Tile {
-  point: ProjectedPoint;
-  id: string;
-  /** Input index, the last tie-break (only matters for duplicate ids). */
-  order: number;
-  /** Index in the reserving-tile list (bookkeeping only, never a tie-break). */
-  idx: number;
-  homeCol: number;
-  homeRow: number;
-  col: number;
-  row: number;
-  /** Centre of the current cell. */
-  cx: number;
-  cy: number;
 }
 
 type Delta = [number, number];
@@ -257,6 +202,118 @@ function ringDeltas(orientation: HexOrientation, k: number): [Delta[], Delta[]] 
 
 // numeric cell key; Map keys use SameValueZero, so -0 and 0 are the same cell
 const ckey = (col: number, row: number): number => col * 1048576 + row;
+
+/** What the out-of-order scan reads from a tile that holds a cell. */
+interface PairTile {
+  id: string;
+  /** Input index, the last tie-break (only matters for duplicate ids). */
+  order: number;
+  point: ProjectedPoint;
+  col: number;
+  row: number;
+  /** Centre of the tile's cell. */
+  cx: number;
+  cy: number;
+}
+
+const cmpTiles = (a: PairTile, b: PairTile): number => byId(a.id, b.id) || a.order - b.order;
+
+/** True when the cells of `a` and `b` contradict their projected order on an axis the points
+ * are at least half a step apart on: east-for-west or north-for-south. */
+function isInverted(a: PairTile, b: PairTile, colStep: number, rowStep: number): boolean {
+  const pdx = b.point.x - a.point.x;
+  const pdy = b.point.y - a.point.y;
+  const cdx = b.cx - a.cx;
+  const cdy = b.cy - a.cy;
+  const ew =
+    Math.abs(pdx) >= colStep / 2 && Math.abs(cdx) > 1e-6 && Math.sign(pdx) !== Math.sign(cdx);
+  const ns =
+    Math.abs(pdy) >= rowStep / 2 && Math.abs(cdy) > 1e-6 && Math.sign(pdy) !== Math.sign(cdy);
+  return ew || ns;
+}
+
+/** The out-of-order pairs among tiles in ADJACENT cells, as [idA, idB] with idA < idB, sorted.
+ * `live` are the tiles that hold a cell (an unresolved tile that overlaps another is not one);
+ * `occupantAt` returns the tile holding a cell. Shared by both placements, so a "first" layout
+ * can be compared with a "geographic" one. */
+function adjacentOutOfOrder(
+  live: readonly PairTile[],
+  occupantAt: (col: number, row: number) => PairTile | undefined,
+  cfg: HoneycombConfig,
+): Array<[string, string]> {
+  const { colStep, rowStep } = honeycombSpacing(cfg);
+  const ring1 = ringDeltas(cfg.orientation, 1);
+  const flat = cfg.orientation === "flat";
+  const out: Array<[string, string]> = [];
+  for (const t of live) {
+    for (const [dc, dr] of ring1[(flat ? t.col : t.row) & 1]) {
+      const o = occupantAt(t.col + dc, t.row + dr);
+      if (!o || cmpTiles(t, o) > 0) continue; // each pair once, from its smaller member
+      if (isInverted(t, o, colStep, rowStep)) out.push([t.id, o.id]);
+    }
+  }
+  return out.sort((x, y) => byId(x[0], y[0]) || byId(x[1], y[1]));
+}
+
+function layoutFirst(
+  points: ProjectedPoint[],
+  cfg: HoneycombConfig,
+  reserves: (point: ProjectedPoint) => boolean,
+  maxRing: number,
+): HoneycombResult {
+  const placed: SymbolMapLayoutPoint[] = [];
+  const unresolved: string[] = [];
+  const occupied = new Set<string>();
+  // tiles that hold a cell, for the out-of-order scan (an unresolved tile overlaps its holder)
+  const holders: PairTile[] = [];
+  let displaced = 0;
+
+  points.forEach((point, order) => {
+    const [homeCol, homeRow] = nearestCell(point.x, point.y, cfg);
+    let col = homeCol;
+    let row = homeRow;
+    let holds = false;
+    if (reserves(point)) {
+      holds = true;
+      if (occupied.has(key(col, row))) {
+        let found = false;
+        const center = offsetToCube(col, row, cfg.orientation);
+        for (let k = 1; k <= maxRing && !found; k++) {
+          for (const c of cubeRing(center, k)) {
+            const [cc, rr] = cubeToOffset(c, cfg.orientation);
+            if (!occupied.has(key(cc, rr))) {
+              col = cc;
+              row = rr;
+              found = true;
+              break;
+            }
+          }
+        }
+        if (!found) {
+          unresolved.push(point.node.id);
+          holds = false;
+        }
+      }
+      occupied.add(key(col, row));
+      if (col !== homeCol || row !== homeRow) displaced++;
+    }
+    const [x, y] = cellCenter(col, row, cfg);
+    placed.push({ point, radius: cfg.radius, x, y });
+    if (holds) holders.push({ point, id: point.node.id, order, col, row, cx: x, cy: y });
+  });
+
+  const cells = new Map<number, PairTile>();
+  for (const t of holders) cells.set(ckey(t.col, t.row), t);
+  const outOfOrder = adjacentOutOfOrder(holders, (c, r) => cells.get(ckey(c, r)), cfg);
+  return { placed, unresolved, displaced, outOfOrder };
+}
+
+interface Tile extends PairTile {
+  /** Index in the reserving-tile list (bookkeeping only, never a tie-break). */
+  idx: number;
+  homeCol: number;
+  homeRow: number;
+}
 
 function layoutGeographic(
   points: ProjectedPoint[],
@@ -289,7 +346,6 @@ function layoutGeographic(
     return Math.hypot(x - t.point.x, y - t.point.y);
   };
   const disp = (t: Tile): number => Math.hypot(t.cx - t.point.x, t.cy - t.point.y);
-  const cmpTiles = (a: Tile, b: Tile): number => byId(a.id, b.id) || a.order - b.order;
   const occupied = new Map<number, Tile>();
   const place = (t: Tile, c: number, r: number): void => {
     t.col = c;
@@ -333,17 +389,7 @@ function layoutGeographic(
   //    The repair scores two kinds of pair: tiles in adjacent cells, and "order partners",
   //    tiles whose TRUE positions are within NEAR_PAIR column steps wherever their cells are.
   //    The partners stop a tile from escaping a bad pair by drifting out of its cluster.
-  const inverted = (a: Tile, b: Tile): boolean => {
-    const pdx = b.point.x - a.point.x;
-    const pdy = b.point.y - a.point.y;
-    const cdx = b.cx - a.cx;
-    const cdy = b.cy - a.cy;
-    const ew =
-      Math.abs(pdx) >= colStep / 2 && Math.abs(cdx) > 1e-6 && Math.sign(pdx) !== Math.sign(cdx);
-    const ns =
-      Math.abs(pdy) >= rowStep / 2 && Math.abs(cdy) > 1e-6 && Math.sign(pdy) !== Math.sign(cdy);
-    return ew || ns;
-  };
+  const inverted = (a: Tile, b: Tile): boolean => isInverted(a, b, colStep, rowStep);
   const RING1 = ringDeltas(cfg.orientation, 1);
   const RING2 = ringDeltas(cfg.orientation, 2);
   const RING3 = ringDeltas(cfg.orientation, 3);
@@ -502,15 +548,7 @@ function layoutGeographic(
   }
 
   // 3. Report (adjacent cells only) and emit in input order.
-  const outOfOrder: Array<[string, string]> = [];
-  for (const t of live) {
-    for (const [dc, dr] of RING1[parity(t.col, t.row)]) {
-      const o = occupantAt(t.col + dc, t.row + dr);
-      if (!o || cmpTiles(t, o) > 0) continue; // each pair once, from its smaller member
-      if (inverted(t, o)) outOfOrder.push([t.id, o.id]);
-    }
-  }
-  outOfOrder.sort((x, y) => byId(x[0], y[0]) || byId(x[1], y[1]));
+  const outOfOrder = adjacentOutOfOrder(live, occupantAt, cfg);
 
   const tileOf = new Map(tiles.map((t) => [t.point, t] as const));
   const placed = points.map((point) => {

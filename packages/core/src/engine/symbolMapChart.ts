@@ -374,8 +374,10 @@ export function mountSymbolMapChart(
     // positionMode JSDoc for when that trade-off is NOT acceptable.
     // "honeycomb": equal tiles snapped to a hex lattice (see symbolMap/honeycomb.ts);
     // reserving = items with a value (or every item with `reserve: "all"`). Overflow (no
-    // free cell within the ring walk) and leftover wrong-order neighbours ("geographic")
-    // are reported through onDataWarning below.
+    // free cell within the ring walk) and, for "geographic" only, leftover wrong-order
+    // neighbours are reported through onDataWarning below. The wrong-order pairs are
+    // measured for every placement (stats.outOfOrderCount) but only "geographic" works to
+    // remove them, so only it warns.
     let honeycombUnresolved: string[] = [];
     let honeycombDisplaced = 0;
     let honeycombOutOfOrder: Array<[string, string]> = [];
@@ -541,7 +543,7 @@ export function mountSymbolMapChart(
           message: `SymbolMap honeycomb: ${honeycombUnresolved.length} tile(s) found no free cell within 6 rings and overlap a neighbour: ${honeycombUnresolved.join(", ")}.`,
         });
       }
-      if (honeycombOutOfOrder.length > 0) {
+      if (r.honeycomb.placement === "geographic" && honeycombOutOfOrder.length > 0) {
         warnings.push({
           type: "layout-out-of-order",
           message: `SymbolMap honeycomb: ${honeycombOutOfOrder.length} neighbouring tile pair(s) still read in the wrong order after repair: ${honeycombOutOfOrder.map(([a, b]) => `${a}/${b}`).join(", ")}.`,

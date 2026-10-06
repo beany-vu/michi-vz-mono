@@ -129,11 +129,52 @@ describe("layoutHoneycomb edge cases (geographic)", () => {
   });
 });
 
-describe("layoutHoneycomb placement: first (default) is unchanged", () => {
-  it("reports no out-of-order pairs and still counts displaced tiles", () => {
+describe("layoutHoneycomb placement: first (default) measures out-of-order pairs", () => {
+  it("reports the scrambled neighbours (not [] any more) and still counts displaced tiles", () => {
     const points = worldPoints();
     const r = layoutHoneycomb(points, cfg, (p) => p.node.hasValue);
-    expect(r.outOfOrder).toEqual([]);
-    expect(typeof r.displaced).toBe("number");
+    // "first" resolves collisions in dataSet order, which scrambles crowded regions such as
+    // Europe: those pairs are measured, in the same sorted [idA, idB] (idA < idB) format.
+    expect(r.outOfOrder.length).toBeGreaterThan(0);
+    for (const [a, b] of r.outOfOrder) expect(a < b).toBe(true);
+    const sorted = [...r.outOfOrder].sort((x, y) =>
+      x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] < y[1] ? -1 : 1,
+    );
+    expect(r.outOfOrder).toEqual(sorted);
+    expect(r.displaced).toBeGreaterThan(0);
+    // the geographic placement of the same tiles leaves fewer (here none)
+    expect(
+      layoutHoneycomb(points, cfg, (p) => p.node.hasValue, geo).outOfOrder.length,
+    ).toBeLessThan(r.outOfOrder.length);
+  });
+
+  describe("on a hand-made pair", () => {
+    const node = (id: string): SymbolMapNode =>
+      ({
+        id,
+        label: id,
+        lng: 0,
+        lat: 0,
+        value: 1,
+        valueSecond: null,
+        hasValue: true,
+      }) as SymbolMapNode;
+    const at = (id: string, x: number, y: number): ProjectedPoint => ({ node: node(id), x, y });
+    const small = { radius: 10, gap: 0, orientation: "flat" as const };
+
+    it("flags a tile pushed west of a neighbour it lies east of, and leaves a kept order alone", () => {
+      // both fall in cell (0,0); the second one takes the first free cell of the ring walk (west)
+      const flipped = layoutHoneycomb([at("a", -7, 0), at("b", 7, 0)], small, all);
+      expect(flipped.outOfOrder).toEqual([["a", "b"]]);
+      expect(layoutHoneycomb([at("b", 7, 0), at("a", -7, 0)], small, all).outOfOrder).toEqual([]);
+    });
+
+    it("does not change the placement: only the geographic placement removes the pair", () => {
+      const pts = [at("a", -7, 0), at("b", 7, 0)];
+      const first = layoutHoneycomb(pts, small, all);
+      expect(first.displaced).toBe(1);
+      expect(first.unresolved).toEqual([]);
+      expect(layoutHoneycomb(pts, small, all, geo).outOfOrder).toEqual([]);
+    });
   });
 });

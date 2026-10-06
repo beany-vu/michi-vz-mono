@@ -2645,8 +2645,9 @@ export interface SymbolMapChartProps {
    *   their real order: the tile nearest a cell's centre keeps it, a displaced tile takes
    *   the free cell nearest its true position, and a repair pass swaps or nudges
    *   neighbours that read east-for-west or north-for-south. Independent of `dataSet`
-   *   order; leftover pairs are counted in `stats.outOfOrderCount` and reported as a
-   *   `layout-out-of-order` warning.
+   *   order; the neighbouring pairs still in the wrong order are counted in
+   *   `stats.outOfOrderCount` (measured for every placement) and, with "geographic" only,
+   *   reported as a `layout-out-of-order` warning.
    * - `reserve` (default "valued"): which tiles claim a cell. "valued" = only tiles with a
    *   `value` (no-data tiles never push real data around); "all" = every tile, so the
    *   layout does not change when the values do (a map that switches between products
@@ -2756,8 +2757,9 @@ export interface SymbolMapChartContext extends BaseChartContext {
     noValueCount: number;
     /** Honeycomb only: tiles placed in a cell other than their nearest one (0 otherwise). */
     displacedCount: number;
-    /** Honeycomb `placement: "geographic"` only: neighbouring tile pairs still in the wrong
-     * order after repair (0 otherwise). */
+    /** Honeycomb only: neighbouring tile pairs in the wrong order (0 otherwise). Measured for
+     * every placement; under "geographic" this is what is left after repair. The
+     * `layout-out-of-order` warning fires only for "geographic". */
     outOfOrderCount: number;
   };
   symbols: SymbolMapSymbolContext[];

@@ -81,12 +81,21 @@ describe("SymbolMap honeycomb placement props (engine)", () => {
     expect(at((i) => (i % 2 ? 5 : undefined))).toEqual(at((i) => (i % 3 ? undefined : 7)));
   });
 
-  it("defaults keep placement 'first' and report 0 out-of-order", () => {
-    const chart = mountSymbolMapChart(host(), {
-      ...base,
+  it("defaults keep placement 'first': its out-of-order pairs are measured, not warned about", () => {
+    const { ctx, outOfOrder } = mountWith({
       dataSet: WORLD_TILES.map((t) => ({ ...t, value: 1 })),
     });
-    expect(chart.getContext()!.stats.outOfOrderCount).toBe(0);
+    expect(ctx.stats.outOfOrderCount).toBeGreaterThan(0);
+    expect(outOfOrder).toEqual([]);
+  });
+
+  it("measures more out-of-order pairs with 'first' than with 'geographic' on the same data", () => {
+    const count = (placement: "first" | "geographic") =>
+      mountWith({
+        honeycomb: { placement, reserve: "all" },
+        dataSet: WORLD_TILES.map((t) => ({ ...t })),
+      }).ctx.stats.outOfOrderCount;
+    expect(count("first")).toBeGreaterThan(count("geographic"));
   });
 
   it("warns layout-out-of-order if and only if pairs remain (geographic)", () => {
@@ -97,13 +106,13 @@ describe("SymbolMap honeycomb placement props (engine)", () => {
     expect(outOfOrder.length > 0).toBe(ctx.stats.outOfOrderCount > 0);
   });
 
-  it("never warns layout-out-of-order with placement 'first', even though tiles are displaced", () => {
+  it("never warns layout-out-of-order with placement 'first', even though it measures pairs", () => {
     const { ctx, outOfOrder } = mountWith({
       honeycomb: { placement: "first", reserve: "all" },
       dataSet: WORLD_TILES.map((t) => ({ ...t })),
     });
     expect(ctx.stats.displacedCount).toBeGreaterThan(0);
-    expect(ctx.stats.outOfOrderCount).toBe(0);
+    expect(ctx.stats.outOfOrderCount).toBeGreaterThan(0);
     expect(outOfOrder).toEqual([]);
   });
 
@@ -151,10 +160,13 @@ describe("SymbolMap honeycomb placement props (engine)", () => {
       expect(cells.size).toBe(ctx.symbols.length);
     });
 
-    it("stays silent for the same data with placement 'first'", () => {
+    it("measures the pairs but stays silent for the same data with placement 'first'", () => {
       const { ctx, outOfOrder } = crowded("first");
       expect(ctx.stats.displacedCount).toBeGreaterThan(0);
-      expect(ctx.stats.outOfOrderCount).toBe(0);
+      // "first" scrambles this cluster more than the repair leaves it (1 pair)
+      expect(ctx.stats.outOfOrderCount).toBeGreaterThan(
+        crowded("geographic").ctx.stats.outOfOrderCount,
+      );
       expect(outOfOrder).toEqual([]);
     });
   });
