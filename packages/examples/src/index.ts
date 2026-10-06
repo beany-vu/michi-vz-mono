@@ -3284,6 +3284,52 @@ const symbolMap: Example<SymbolMapChartProps>[] = [
       ],
     },
   },
+  {
+    id: "symbol-map-hex-geographic",
+    title: "Crowded region, neighbours kept in order (hexagon tiles)",
+    description:
+      'Geographic honeycomb placement: `honeycomb.placement: "geographic"` lets the tile nearest a cell keep it, sends a displaced tile to the free cell nearest its true position, and swaps neighbours that would read east-for-west or north-for-south. `reserve: "all"` makes tiles without a value keep their cell too, so switching values never reshuffles the map. The pin uses `tile` to sit on a tile wherever it lands. Demo numbers only.',
+    element: "michi-vz-symbol-map-chart",
+    props: {
+      title: "Crowded region, neighbours kept in order (hexagon tiles)",
+      geography: world,
+      geographyColor: "#e9ecef",
+      strokeColor: "#dfe3e8",
+      projection: "geoNaturalEarth1",
+      shape: "hexagon",
+      positionMode: "honeycomb",
+      honeycomb: { radius: 11, gap: 2, placement: "geographic", reserve: "all" },
+      showLabels: false,
+      colorScale: {
+        domain: [20, 40, 60, 80],
+        range: ["#dbe9f6", "#9ecae1", "#4292c6", "#2171b5", "#08306b"],
+      },
+      noDataColor: "#f1f3f5",
+      markers: [{ lng: 13.4, lat: 52.5, tile: "deu", label: "Head office", color: "#b8860b" }],
+      tooltipFormatter: (d) =>
+        `<strong>${d.label}</strong><br/>${d.value === undefined ? "no data" : `index ${d.value}`}`,
+      dataSet: [
+        { id: "nld", label: "Netherlands", lng: 5.8, lat: 52.5, value: 71 },
+        { id: "bel", label: "Belgium", lng: 4.6, lat: 50.6, value: 64 },
+        { id: "lux", label: "Luxembourg", lng: 6.1, lat: 49.8 },
+        { id: "deu", label: "Germany", lng: 10, lat: 51, value: 83 },
+        { id: "dnk", label: "Denmark", lng: 10, lat: 56, value: 77 },
+        { id: "pol", label: "Poland", lng: 19, lat: 52, value: 52 },
+        { id: "cze", label: "Czechia", lng: 15.5, lat: 49.7, value: 48 },
+        { id: "svk", label: "Slovakia", lng: 19.5, lat: 48.7, value: 39 },
+        { id: "aut", label: "Austria", lng: 13.3, lat: 47.3, value: 69 },
+        { id: "che", label: "Switzerland", lng: 8.2, lat: 46.8, value: 88 },
+        { id: "svn", label: "Slovenia", lng: 14.8, lat: 46.1, value: 44 },
+        { id: "hrv", label: "Croatia", lng: 15.5, lat: 45.2, value: 36 },
+        { id: "hun", label: "Hungary", lng: 19.5, lat: 47, value: 41 },
+        { id: "rou", label: "Romania", lng: 25, lat: 46, value: 33 },
+        { id: "srb", label: "Serbia", lng: 20.9, lat: 44 },
+        { id: "bih", label: "Bosnia and Herzegovina", lng: 17.7, lat: 44.2, value: 22 },
+        { id: "fra", label: "France", lng: 2.2, lat: 46.6, value: 75 },
+        { id: "ita", label: "Italy", lng: 12.5, lat: 42.8, value: 58 },
+      ],
+    },
+  },
 ];
 
 // RadialTreeChart's migration target is the legacy sdg-trade TreeRadial: a d3

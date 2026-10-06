@@ -515,6 +515,7 @@
       <div class="card">
         <h2>Hexagon tiles on a honeycomb + colorScale + markers</h2>
         <michi-vz-symbol-map-chart id="symbolHex"></michi-vz-symbol-map-chart>
+        <michi-vz-symbol-map-chart id="symbolHexGeo"></michi-vz-symbol-map-chart>
       </div>
     </div>
     <h2>
@@ -1419,6 +1420,29 @@
           colorScale: { domain: [30, 60], range: ["#c6dbef", "#4292c6", "#08306b"] },
           noDataColor: "#e6e6e6",
           markers: [{ lng: 0, lat: 40, label: "Home", color: "#b8860b" }],
+          showLabels: false,
+          width: 520,
+          height: 320,
+        });
+        // Geographic honeycomb: a crowded block where "first" placement would scramble the
+        // order; every tile reserves (one has no value), and the pin sits on a tile.
+        const symbolHexGeoEl = document.getElementById("symbolHexGeo");
+        Object.assign(symbolHexGeoEl, {
+          dataSet: [
+            { id: "West", label: "West", lng: 0, lat: 0, value: 10 },
+            { id: "Middle", label: "Middle", lng: 1.5, lat: 0.2, value: 20 },
+            { id: "East", label: "East", lng: 3, lat: 0, value: 30 },
+            { id: "North", label: "North", lng: 1.4, lat: 2.4 },
+            { id: "South", label: "South", lng: 1.6, lat: -2.4, value: 50 },
+          ],
+          chartTitle: "SymbolMap geographic honeycomb",
+          shape: "hexagon",
+          positionMode: "honeycomb",
+          honeycomb: { radius: 14, gap: 2, placement: "geographic", reserve: "all" },
+          colorScale: { domain: [25, 45], range: ["#c6dbef", "#4292c6", "#08306b"] },
+          noDataColor: "#e6e6e6",
+          markers: [{ lng: 0, lat: 40, tile: "Middle", label: "OnMiddle", color: "#b8860b" }],
+          projection: "geoMercator",
           showLabels: false,
           width: 520,
           height: 320,
@@ -2957,6 +2981,34 @@
               markerG.getAttribute("class") === "symbol-map-markers" &&
               symbolHexEl.querySelectorAll("path.symbol-map-marker").length === 1,
             "SYMBOL HEX: one marker pin drawn last, above the tiles",
+          );
+
+          // ---- SymbolMap geographic honeycomb checks ----
+          const geoCtx = symbolHexGeoEl.getContext();
+          const geoCells = new Set(
+            (geoCtx ? geoCtx.symbols : []).map((s) => `${Math.round(s.x)},${Math.round(s.y)}`),
+          );
+          log(
+            geoCtx && geoCells.size === 5,
+            "SYMBOL HEX GEO: 5 tiles on 5 distinct cells (the no-value tile reserves too)",
+          );
+          const g = (id) => geoCtx.symbols.find((s) => s.id === id);
+          log(
+            geoCtx &&
+              g("West").x < g("Middle").x &&
+              g("Middle").x < g("East").x &&
+              g("North").y < g("South").y,
+            "SYMBOL HEX GEO: West < Middle < East and North above South",
+          );
+          log(geoCtx && geoCtx.stats.outOfOrderCount === 0, "SYMBOL HEX GEO: 0 out-of-order pairs");
+          const pin = symbolHexGeoEl.querySelector('path.symbol-map-marker[data-label="OnMiddle"]');
+          const pm =
+            pin && /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(pin.getAttribute("transform"));
+          log(
+            pm &&
+              Math.abs(Number(pm[1]) + 12 - g("Middle").x) < 0.5 &&
+              Math.abs(Number(pm[2]) + 24 - g("Middle").y) < 0.5,
+            "SYMBOL HEX GEO: the tile marker's tip sits on Middle's tile",
           );
 
           const symCtx = symbolSvgEl.getContext();
