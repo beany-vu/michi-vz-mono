@@ -10,6 +10,17 @@ De nieuwste `@michi-vz`-releases, nieuwste eerst. Alle zes pakketten -
 geversioneerd (elke release vermeldt welk pakket vooruitliep). Volledige per-commit
 details staan in de [GitHub releases](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.3
+
+Pakketversies: core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·
+examples **1.5.0** · devtools **0.3.5** · insights **0.2.40**.
+
+- **Zeshoektegels houden hun buren op volgorde.** Met `honeycomb.placement: "geographic"` gaat een
+  tegel van de [Symboolkaart](/nl/charts/symbol-map) die moet wijken omdat zijn cel bezet is naar de vrije
+  cel die het dichtst bij zijn echte positie ligt, en buren die verkeerd om zouden lezen worden
+  verwisseld. `honeycomb.reserve: "all"` houdt de indeling gelijk als de waarden veranderen, en de nieuwe
+  optie `tile` van een marker zet een speld op een tegel, waar die ook staat.
+
 ## v1.13.2
 
 Pakketversies: core **1.31.2** · wc **1.21.2** · angular **1.18.2** · react **1.13.2** · vue, svelte **1.9.2** ·

@@ -12,6 +12,17 @@ packages -
 par commit se trouve dans les
 [releases GitHub](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.3
+
+Versions des paquets : core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·
+examples **1.5.0** · devtools **0.3.5** · insights **0.2.40**.
+
+- **Les tuiles hexagonales gardent leurs voisins dans l'ordre.** Avec `honeycomb.placement: "geographic"`,
+  une tuile de la [Carte à symboles](/fr/charts/symbol-map) qui doit bouger parce que sa cellule est occupée
+  prend la cellule libre la plus proche de sa vraie position, et les voisines qui se liraient à l'envers
+  sont échangées. `honeycomb.reserve: "all"` garde la même disposition quand les valeurs changent, et la
+  nouvelle option `tile` d'un marqueur pose une épingle sur une tuile où qu'elle soit.
+
 ## v1.13.2
 
 Versions des paquets : core **1.31.2** · wc **1.21.2** · angular **1.18.2** · react **1.13.2** · vue, svelte **1.9.2** ·

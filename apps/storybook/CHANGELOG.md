@@ -1,5 +1,14 @@
 # @michi-vz/storybook
 
+## 1.1.46
+
+### Patch Changes
+
+- Updated dependencies
+  - @michi-vz/examples@1.5.0
+  - @michi-vz/wc@1.21.3
+  - @michi-vz/devtools@0.3.5
+
 ## 1.1.45
 
 ### Patch Changes

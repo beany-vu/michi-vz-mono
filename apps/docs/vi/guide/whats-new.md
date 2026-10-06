@@ -10,6 +10,16 @@ Các bản phát hành `@michi-vz` mới nhất, xếp mới nhất lên đầu.
 (mỗi bản phát hành sẽ ghi rõ package nào lên version mới hơn). Chi tiết từng commit nằm
 đầy đủ trong [GitHub releases](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.3
+
+Phiên bản gói: core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·
+examples **1.5.0** · devtools **0.3.5** · insights **0.2.40**.
+
+- **Ô lục giác giữ đúng thứ tự với các ô lân cận.** Với `honeycomb.placement: "geographic"`, một ô của
+  [Bản đồ ký hiệu](/vi/charts/symbol-map) phải dời đi vì ô lưới đã có chủ sẽ sang ô trống gần vị trí thật
+  của nó nhất, và các ô lân cận bị đọc ngược sẽ được hoán đổi. `honeycomb.reserve: "all"` giữ bố cục
+  không đổi khi giá trị thay đổi, và tuỳ chọn mới `tile` của marker đặt ghim lên một ô dù ô nằm ở đâu.
+
 ## v1.13.2
 
 Phiên bản gói: core **1.31.2** · wc **1.21.2** · angular **1.18.2** · react **1.13.2** · vue, svelte **1.9.2** ·

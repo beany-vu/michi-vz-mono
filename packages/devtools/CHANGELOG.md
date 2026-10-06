@@ -1,5 +1,12 @@
 # @michi-vz/devtools
 
+## 0.3.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @michi-vz/core@1.32.0
+
 ## 0.3.4
 
 ### Patch Changes

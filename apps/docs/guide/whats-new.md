@@ -10,6 +10,17 @@ The latest `@michi-vz` releases, newest first. All six packages -
 (each release lists any package that moved ahead). Full per-commit detail lives in the
 [GitHub releases](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.3
+
+Package versions: core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·
+examples **1.5.0** · devtools **0.3.5** · insights **0.2.40**.
+
+- **Hexagon tiles keep their neighbours in order.** With `honeycomb.placement: "geographic"`, a
+  [Symbol Map](/charts/symbol-map) tile that has to move because its cell is crowded goes to the
+  free cell nearest its true position, and neighbours that would read the wrong way round are
+  swapped. `honeycomb.reserve: "all"` keeps the layout the same when values change, and a marker's
+  new `tile` option puts a pin on a tile wherever it lands.
+
 ## v1.13.2
 
 Package versions: core **1.31.2** · wc **1.21.2** · angular **1.18.2** · react **1.13.2** · vue, svelte **1.9.2** ·

@@ -1,5 +1,16 @@
 # @michi-vz/examples
 
+## 1.5.0
+
+### Minor Changes
+
+- SymbolMap honeycomb keeps neighbours in their real order. New `honeycomb.placement: "geographic"`: the tile nearest a cell's centre keeps it, a displaced tile takes the free cell nearest its true position, and a repair pass swaps or nudges neighbouring tiles that read east-for-west or north-for-south; the result no longer depends on `dataSet` order. New `honeycomb.reserve: "all"` lets tiles without a value keep their cell, so the layout stays the same when the values change. Markers gain `tile` to sit on a tile wherever it lands (falling back to `lng`/`lat`). The context reports `stats.displacedCount` and `stats.outOfOrderCount` (neighbouring tiles in the wrong order, measured for every honeycomb placement); under `"geographic"` leftover pairs also raise a `layout-out-of-order` warning. Defaults (`"first"`, `"valued"`) are unchanged. The examples package adds a crowded-region geographic honeycomb example.
+
+### Patch Changes
+
+- Updated dependencies
+  - @michi-vz/core@1.32.0
+
 ## 1.4.2
 
 ### Patch Changes
