@@ -12,6 +12,15 @@ packages -
 par commit se trouve dans les
 [releases GitHub](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.4
+
+Versions des paquets : core **1.33.0** · wc **1.22.0** · angular **1.19.0** · react **1.13.4** · vue, svelte **1.9.4** ·
+examples **1.6.0** · devtools **0.3.6** · insights **0.2.41**.
+
+- **Des cartes qui gardent leur disposition sur tout écran.** Une [Carte à symboles](/fr/charts/symbol-map)
+  avec `fit: "width"` est disposée une seule fois à sa taille de conception et s'adapte à la page :
+  les tuiles hexagonales ne bougent plus quand la fenêtre change de taille.
+
 ## v1.13.3
 
 Versions des paquets : core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·

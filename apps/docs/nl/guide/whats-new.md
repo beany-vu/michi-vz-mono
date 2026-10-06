@@ -10,6 +10,15 @@ De nieuwste `@michi-vz`-releases, nieuwste eerst. Alle zes pakketten -
 geversioneerd (elke release vermeldt welk pakket vooruitliep). Volledige per-commit
 details staan in de [GitHub releases](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.4
+
+Pakketversies: core **1.33.0** · wc **1.22.0** · angular **1.19.0** · react **1.13.4** · vue, svelte **1.9.4** ·
+examples **1.6.0** · devtools **0.3.6** · insights **0.2.41**.
+
+- **Kaarten die hun indeling op elk scherm houden.** Een [Symboolkaart](/nl/charts/symbol-map) met
+  `fit: "width"` wordt één keer op zijn ontwerpmaat ingedeeld en schaalt mee met de pagina, zodat
+  zeshoektegels niet verspringen als het venster van grootte verandert.
+
 ## v1.13.3
 
 Pakketversies: core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·

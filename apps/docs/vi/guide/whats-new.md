@@ -10,6 +10,15 @@ Các bản phát hành `@michi-vz` mới nhất, xếp mới nhất lên đầu.
 (mỗi bản phát hành sẽ ghi rõ package nào lên version mới hơn). Chi tiết từng commit nằm
 đầy đủ trong [GitHub releases](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.4
+
+Phiên bản gói: core **1.33.0** · wc **1.22.0** · angular **1.19.0** · react **1.13.4** · vue, svelte **1.9.4** ·
+examples **1.6.0** · devtools **0.3.6** · insights **0.2.41**.
+
+- **Bản đồ giữ nguyên bố cục trên mọi màn hình.** Một [Bản đồ ký hiệu](/vi/charts/symbol-map) với
+  `fit: "width"` được bố trí một lần ở kích thước thiết kế và co giãn theo trang, nên các ô lục giác
+  không di chuyển khi cửa sổ đổi kích thước.
+
 ## v1.13.3
 
 Phiên bản gói: core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·

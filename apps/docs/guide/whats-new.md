@@ -10,6 +10,15 @@ The latest `@michi-vz` releases, newest first. All six packages -
 (each release lists any package that moved ahead). Full per-commit detail lives in the
 [GitHub releases](https://github.com/beany-vu/michi-vz-mono/releases).
 
+## v1.13.4
+
+Package versions: core **1.33.0** · wc **1.22.0** · angular **1.19.0** · react **1.13.4** · vue, svelte **1.9.4** ·
+examples **1.6.0** · devtools **0.3.6** · insights **0.2.41**.
+
+- **Maps that keep their layout on any screen.** A [Symbol Map](/charts/symbol-map) with
+  `fit: "width"` is laid out once at its design size and scales to the page, so hexagon tiles never
+  move when the window resizes.
+
 ## v1.13.3
 
 Package versions: core **1.32.0** · wc **1.21.3** · angular **1.18.3** · react **1.13.3** · vue, svelte **1.9.3** ·

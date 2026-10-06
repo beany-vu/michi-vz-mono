@@ -1,5 +1,17 @@
 # @michi-vz/angular
 
+## 1.19.0
+
+### Minor Changes
+
+- SymbolMap gains `fit: "none" | "width"`. With `"width"` the map is laid out once at `width` x `height` and the drawing scales to the container width (never above `width`), so tiles do not move when the window resizes: the svg renderer uses a `viewBox`, canvas and webgpu scale their layer and map the pointer back to design coordinates, and the tooltip stays at screen size. The default `"none"` is unchanged. The web component and `@michi-vz/angular` forward the new prop; the geographic honeycomb example uses it.
+
+### Patch Changes
+
+- Updated dependencies
+  - @michi-vz/core@1.33.0
+  - @michi-vz/wc@1.22.0
+
 ## 1.18.3
 
 ### Patch Changes

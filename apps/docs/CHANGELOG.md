@@ -1,5 +1,16 @@
 # docs
 
+## 0.1.47
+
+### Patch Changes
+
+- Updated dependencies
+  - @michi-vz/core@1.33.0
+  - @michi-vz/examples@1.6.0
+  - @michi-vz/wc@1.22.0
+  - @michi-vz/devtools@0.3.6
+  - @michi-vz/insights@0.2.41
+
 ## 0.1.46
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @michi-vz/insights
 
+## 0.2.41
+
+### Patch Changes
+
+- Updated dependencies
+  - @michi-vz/core@1.33.0
+
 ## 0.2.40
 
 ### Patch Changes
