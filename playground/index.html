@@ -3059,14 +3059,23 @@
             `SYMBOL FIT: drawn at the 300px container width (got ${fitRect && fitRect.width})`,
           );
           const fitCtx = symbolHexFitEl.getContext();
-          const p = fitCtx && fitCtx.symbols.find((s) => s.id === "P");
-          symbolHexFitEl.style.width = "600px";
-          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-          const p2 = symbolHexFitEl.getContext().symbols.find((s) => s.id === "P");
+          const fitP = fitCtx && fitCtx.symbols.find((s) => s.id === "P");
+          // 450 px is neither the 300 px start nor the 600 px design width, so scaling is visible.
+          symbolHexFitEl.style.width = "450px";
+          await nextFrame();
+          const fitRect2 = symbolHexFitEl.querySelector("svg")?.getBoundingClientRect();
           log(
-            p && p2 && p.x === p2.x && p.y === p2.y,
+            fitRect2 && Math.abs(fitRect2.width - 450) < 1,
+            `SYMBOL FIT: resizing the container to 450px rescales the drawing (got ${fitRect2 && fitRect2.width})`,
+          );
+          const fitP2 = symbolHexFitEl.getContext().symbols.find((s) => s.id === "P");
+          log(
+            fitP && fitP2 && fitP.x === fitP2.x && fitP.y === fitP2.y,
             "SYMBOL FIT: resizing the container does not move tiles",
           );
+          // Put the container back so the cards below do not shift.
+          symbolHexFitEl.style.width = "300px";
+          await nextFrame();
 
           const symCtx = symbolSvgEl.getContext();
           log(
