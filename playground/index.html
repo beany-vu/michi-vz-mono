@@ -3058,6 +3058,10 @@
             fitRect && Math.abs(fitRect.width - 300) < 1,
             `SYMBOL FIT: drawn at the 300px container width (got ${fitRect && fitRect.width})`,
           );
+          log(
+            fitRect && Math.abs(fitRect.height - 150) < 1,
+            `SYMBOL FIT: drawn height is 150px at 300px wide, derived from the viewBox (got ${fitRect && fitRect.height})`,
+          );
           const fitCtx = symbolHexFitEl.getContext();
           const fitP = fitCtx && fitCtx.symbols.find((s) => s.id === "P");
           // 450 px is neither the 300 px start nor the 600 px design width, so scaling is visible.
