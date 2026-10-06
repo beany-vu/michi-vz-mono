@@ -23,6 +23,7 @@ export function applySymbolMapChartProps(
   if (props.radiusVisibleMin !== undefined) el.radiusVisibleMin = props.radiusVisibleMin;
   if (props.positionMode !== undefined) el.positionMode = props.positionMode;
   if (props.shape !== undefined) el.shape = props.shape;
+  if (props.fit !== undefined) el.fit = props.fit;
   if (props.honeycomb !== undefined) el.honeycomb = props.honeycomb;
   if (props.colorScale !== undefined) el.colorScale = props.colorScale;
   if (props.noDataColor !== undefined) el.noDataColor = props.noDataColor;

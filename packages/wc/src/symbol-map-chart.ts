@@ -32,6 +32,7 @@ export class SymbolMapChartElement extends LitElement {
     radiusVisibleMin: { type: Number, attribute: "radius-visible-min" },
     positionMode: { type: String, attribute: "position-mode" },
     shape: { type: String },
+    fit: { type: String },
     honeycomb: { attribute: false },
     colorScale: { attribute: false },
     noDataColor: { type: String, attribute: "no-data-color" },
@@ -68,6 +69,7 @@ export class SymbolMapChartElement extends LitElement {
   radiusVisibleMin?: number;
   positionMode?: "force" | "precise" | "honeycomb";
   shape?: "circle" | "hexagon";
+  fit?: SymbolMapChartProps["fit"];
   honeycomb?: SymbolMapChartProps["honeycomb"];
   colorScale?: { domain: number[]; range: string[] };
   noDataColor?: string;
@@ -119,6 +121,7 @@ export class SymbolMapChartElement extends LitElement {
       radiusVisibleMin: this.radiusVisibleMin,
       positionMode: this.positionMode,
       shape: this.shape,
+      fit: this.fit,
       honeycomb: this.honeycomb,
       colorScale: this.colorScale,
       noDataColor: this.noDataColor,
